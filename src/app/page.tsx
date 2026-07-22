@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   Bike, Gauge, Plus, Trash2, History, Calendar,
   CheckCircle2, Droplet, Sparkles, Wrench, RefreshCw,
-  Info, LogOut, User, ChevronDown, AlertTriangle
+  Info, LogOut, User, ChevronDown, AlertTriangle, Check
 } from 'lucide-react';
 import { isFirebaseConfigured, localDb, firebaseDb } from '../lib/db';
 import { Motorcycle, MaintenanceItem, MaintenanceLog, MaintenanceCategory } from '../types';
@@ -361,6 +361,10 @@ export default function Dashboard() {
   const [newItemInterval, setNewItemInterval] = useState('');
   const [newItemLastDone, setNewItemLastDone] = useState('');
   const [newItemNextScheduled, setNewItemNextScheduled] = useState('');
+  // Alternating cycle state
+  const [newItemAlternate, setNewItemAlternate] = useState(false);
+  const [newItemParentId, setNewItemParentId] = useState('');
+  const [newItemAlternateFreq, setNewItemAlternateFreq] = useState(2);
 
   // New modals
   const [showVehicleInfoModal, setShowVehicleInfoModal] = useState(false);
@@ -370,12 +374,17 @@ export default function Dashboard() {
   const [newMotorImage, setNewMotorImage] = useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => setNewMotorImage(ev.target?.result as string);
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImage(file);
+      setNewMotorImage(compressed);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = (ev) => setNewMotorImage(ev.target?.result as string);
+      reader.readAsDataURL(file);
+    }
   };
 
   // Load data helper
@@ -511,19 +520,50 @@ export default function Dashboard() {
 
   const handleAddMaintenanceItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeMotorcycle || !newItemName || !newItemInterval || !newItemNextScheduled) return;
-    const newItem = await activeDb.createMaintenanceItem({
-      motorcycleId: activeMotorcycle.id,
-      name: newItemName,
-      category: newItemCategory,
-      intervalKm: parseInt(newItemInterval, 10),
-      lastDoneOdo: newItemLastDone ? parseInt(newItemLastDone, 10) : 0,
-      nextScheduledOdo: parseInt(newItemNextScheduled, 10),
-      lastDoneDate: newItemLastDone ? new Date().toISOString().split('T')[0] : '',
-    });
-    setMaintenanceItems(prev => [...prev, newItem]);
+    if (!activeMotorcycle || !newItemName) return;
+
+    if (newItemAlternate && newItemParentId) {
+      // Alternating task: derive interval and next scheduled from the parent
+      const parent = maintenanceItems.find(i => i.id === newItemParentId);
+      if (!parent) return;
+      const derivedInterval = parent.intervalKm * newItemAlternateFreq;
+      // Next = parent's lastDoneOdo + derived interval
+      const derivedNext = (parent.lastDoneOdo || activeMotorcycle.currentOdo) + derivedInterval;
+      const newItem = await activeDb.createMaintenanceItem({
+        motorcycleId: activeMotorcycle.id,
+        name: newItemName,
+        category: newItemCategory,
+        intervalKm: derivedInterval,
+        lastDoneOdo: parent.lastDoneOdo,
+        nextScheduledOdo: derivedNext,
+        lastDoneDate: parent.lastDoneDate || '',
+        alternateParentId: newItemParentId,
+        alternateFrequency: newItemAlternateFreq,
+      });
+      setMaintenanceItems(prev => [...prev, newItem]);
+    } else {
+      if (!newItemInterval || !newItemNextScheduled) return;
+      const newItem = await activeDb.createMaintenanceItem({
+        motorcycleId: activeMotorcycle.id,
+        name: newItemName,
+        category: newItemCategory,
+        intervalKm: parseInt(newItemInterval, 10),
+        lastDoneOdo: newItemLastDone ? parseInt(newItemLastDone, 10) : 0,
+        nextScheduledOdo: parseInt(newItemNextScheduled, 10),
+        lastDoneDate: newItemLastDone ? new Date().toISOString().split('T')[0] : '',
+      });
+      setMaintenanceItems(prev => [...prev, newItem]);
+    }
+
     setShowAddItemModal(false);
-    setNewItemName(''); setNewItemInterval(''); setNewItemLastDone(''); setNewItemNextScheduled('');
+    setShowScheduleSettings(false);
+    setNewItemName('');
+    setNewItemInterval('');
+    setNewItemLastDone('');
+    setNewItemNextScheduled('');
+    setNewItemAlternate(false);
+    setNewItemParentId('');
+    setNewItemAlternateFreq(2);
   };
 
   const handleDeleteLog = async (logId: string) => {
@@ -571,11 +611,11 @@ export default function Dashboard() {
 
   // ─── MAIN APP ───────────────────────────────────────────────────────────
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 md:px-8 md:py-8">
+    <div className="max-w-6xl mx-auto px-3 py-4 sm:px-6 md:px-8 md:py-8" style={{ overflowX: 'hidden' }}>
 
       {/* ── ERROR NOTIFICATION BANNER ── */}
       {dbError && (
-        <div className="mb-6 p-4 rounded-xl border flex items-center justify-between gap-4 animate-in animate-duration-200"
+        <div className="mb-4 p-4 rounded-xl border flex items-center justify-between gap-4 animate-in"
              style={{ background: 'var(--danger-bg)', borderColor: 'var(--danger)', color: 'var(--danger)' }}>
           <div className="flex items-center gap-3">
             <AlertTriangle className="w-5 h-5 shrink-0" />
@@ -593,11 +633,61 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* ── UPCOMING MAINTENANCE REMINDER BANNER ── */}
+      {activeMotorcycle && (() => {
+        const urgentItems = maintenanceItems
+          .map(item => ({ item, diff: item.nextScheduledOdo - activeMotorcycle.currentOdo }))
+          .filter(({ diff }) => diff <= 500)
+          .sort((a, b) => a.diff - b.diff);
+        if (urgentItems.length === 0) return null;
+        const { item, diff } = urgentItems[0];
+        const isOverdue = diff <= 0;
+        return (
+          <div
+            className="mb-4 p-4 rounded-xl border flex items-center gap-3 animate-in"
+            style={{
+              background: isOverdue ? 'var(--danger-bg)' : 'var(--warning-bg)',
+              borderColor: isOverdue ? 'var(--danger)' : 'var(--warning)',
+              color: isOverdue ? 'var(--danger)' : 'var(--warning)',
+            }}
+          >
+            <AlertTriangle className="w-5 h-5 shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="font-bold text-sm">
+                {isOverdue ? '⚠️ Overdue Maintenance' : '🔔 Upcoming Maintenance'}
+              </p>
+              <p className="text-xs mt-0.5">
+                <strong>{item.name}</strong>
+                {isOverdue
+                  ? ` is overdue by ${Math.abs(diff).toLocaleString()} km (was due at ${item.nextScheduledOdo.toLocaleString()} km)`
+                  : ` is due in ${diff.toLocaleString()} km (at ${item.nextScheduledOdo.toLocaleString()} km)`}
+                {urgentItems.length > 1 && ` · +${urgentItems.length - 1} more`}
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                setSelectedItem(item);
+                setLogOdo(activeMotorcycle.currentOdo.toString());
+                setLogDate(new Date().toISOString().split('T')[0]);
+                setShowLogModal(true);
+              }}
+              className="text-xs font-bold px-3 py-1.5 rounded-lg border transition-colors cursor-pointer shrink-0"
+              style={{
+                borderColor: isOverdue ? 'var(--danger)' : 'var(--warning)',
+                background: 'rgba(255,255,255,0.5)',
+              }}
+            >
+              Log Now
+            </button>
+          </div>
+        );
+      })()}
+
       {/* ── HEADER ── */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-        <div className="flex items-center gap-3">
-          {/* Compact header motorcycle icon */}
-          <svg width="44" height="30" viewBox="0 0 110 72" fill="none" xmlns="http://www.w3.org/2000/svg"
+      <header className="flex items-center justify-between gap-4 mb-6 w-full" style={{ minHeight: 56 }}>
+        {/* Left: Logo + app name */}
+        <div className="flex items-center gap-3 shrink-0">
+          <svg width="36" height="24" viewBox="0 0 110 72" fill="none" xmlns="http://www.w3.org/2000/svg"
                style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.25))' }}>
             <circle cx="21" cy="50" r="16" stroke="#1a1a1a" strokeWidth="5" fill="#111" />
             <circle cx="21" cy="50" r="3.5" fill="#333" />
@@ -615,43 +705,25 @@ export default function Dashboard() {
             <rect x="35" y="30" width="4" height="2" rx="0.5" fill="#cc2222" opacity="0.8" />
           </svg>
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: 'var(--text-primary)' }}>
-              MotoLog
-            </h1>
-            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Maintenance Cycle Tracker</p>
+            <h1 className="text-xl font-extrabold tracking-tight leading-tight" style={{ color: 'var(--text-primary)' }}>MotoLog</h1>
+            <p className="text-xs leading-tight hidden sm:block" style={{ color: 'var(--text-muted)' }}>Maintenance Tracker</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap">
-          {/* Motorcycle selector */}
-          {activeMotorcycle && (
-            <div className="flex items-center gap-2 h-10">
-              <select
-                className={inputCls + " py-0 px-3 h-10 pr-8 leading-10 text-sm cursor-pointer"}
-                value={activeMotorcycle.id}
-                onChange={e => {
-                  const sel = motorcycles.find(m => m.id === e.target.value);
-                  if (sel) handleSelectMotorcycle(sel);
-                }}>
-                {motorcycles.map(m => (
-                  <option key={m.id} value={m.id}>{m.name} ({m.model})</option>
-                ))}
-              </select>
-              <button
-                onClick={() => setShowAddMotorModal(true)}
-                title="Add motorcycle"
-                className="h-10 w-10 flex items-center justify-center rounded-xl border transition-all cursor-pointer hover:opacity-80"
-                style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text-secondary)' }}>
-                <Plus className="w-4 h-4" />
-              </button>
-            </div>
-          )}
+        {/* Center: Active motorcycle name + model */}
+        {activeMotorcycle && (
+          <div className="hidden md:flex flex-col items-center text-center">
+            <p className="text-sm font-bold leading-tight" style={{ color: 'var(--text-primary)' }}>{activeMotorcycle.name}</p>
+            <p className="text-xs leading-tight" style={{ color: 'var(--text-muted)' }}>{activeMotorcycle.make} {activeMotorcycle.model} · {activeMotorcycle.year}</p>
+          </div>
+        )}
 
-          {/* User menu */}
+        {/* Right: User menu */}
+        <div className="flex items-center gap-2 shrink-0">
           <div className="relative">
             <button
               onClick={() => setShowUserMenu(v => !v)}
-              className="flex items-center gap-2 px-3 h-10 rounded-xl border transition-all text-sm font-medium cursor-pointer"
+              className="flex items-center gap-2 px-2.5 h-9 rounded-xl border transition-all text-xs font-medium cursor-pointer"
               style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}>
               {user.photoURL
                 ? (
@@ -659,23 +731,58 @@ export default function Dashboard() {
                   <img src={user.photoURL} alt="" className="w-6 h-6 rounded-full" referrerPolicy="no-referrer" />
                 )
                 : <User className="w-4 h-4" style={{ color: 'var(--text-secondary)' }} />}
-              <span className="hidden sm:block max-w-[120px] truncate">{user.displayName ?? user.email}</span>
+              <span className="hidden sm:block max-w-[120px] truncate text-xs font-semibold">{user.displayName ?? user.email}</span>
               <ChevronDown className="w-3.5 h-3.5" style={{ color: 'var(--text-muted)' }} />
             </button>
             {showUserMenu && (
-              <div className="absolute right-0 mt-2 w-48 card py-1 z-40"
-                   style={{ boxShadow: '0 8px 32px rgba(0,0,0,0.12)' }}>
-                <div className="px-4 py-2 border-b" style={{ borderColor: 'var(--border)' }}>
-                  <p className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
-                    {user.displayName}
+              <div className="absolute right-0 mt-2 w-60 card py-1 z-40 overflow-hidden"
+                   style={{ boxShadow: '0 12px 36px rgba(0,0,0,0.15)' }}>
+                <div className="px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
+                  <p className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                    {user.displayName ?? 'User'}
                   </p>
-                  <p className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>{user.email}</p>
+                  <p className="text-xs truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>{user.email}</p>
                 </div>
+
+                {/* Motorcycles section */}
+                <div className="py-2 border-b" style={{ borderColor: 'var(--border)' }}>
+                  <div className="px-4 pb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                    <span>My Motorcycles</span>
+                  </div>
+                  {motorcycles.map(m => {
+                    const isActive = activeMotorcycle?.id === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        onClick={() => {
+                          handleSelectMotorcycle(m);
+                          setShowUserMenu(false);
+                        }}
+                        className={`w-full text-left px-4 py-2 text-xs flex items-center justify-between transition-colors hover:bg-slate-100 cursor-pointer ${
+                          isActive ? 'font-bold text-blue-600 bg-blue-50/60' : 'text-slate-700'
+                        }`}
+                      >
+                        <span className="truncate">{m.name}</span>
+                        {isActive && <Check className="w-3.5 h-3.5 text-blue-600 shrink-0 ml-2" />}
+                      </button>
+                    );
+                  })}
+                  <button
+                    onClick={() => {
+                      setShowAddMotorModal(true);
+                      setShowUserMenu(false);
+                    }}
+                    className="w-full text-left px-4 py-2 text-xs flex items-center gap-1.5 text-blue-600 font-semibold hover:bg-blue-50 transition-colors cursor-pointer mt-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Add Motorcycle
+                  </button>
+                </div>
+
                 <button
                   onClick={() => { signOut(); setShowUserMenu(false); }}
-                  className="w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 transition-colors hover:bg-red-50 cursor-pointer"
+                  className="w-full text-left px-4 py-2.5 text-xs font-semibold flex items-center gap-2 transition-colors hover:bg-red-50 cursor-pointer"
                   style={{ color: '#dc2626' }}>
-                  <LogOut className="w-4 h-4" /> Sign Out
+                  <LogOut className="w-3.5 h-3.5" /> Sign Out
                 </button>
               </div>
             )}
@@ -858,6 +965,10 @@ export default function Dashboard() {
                               </h4>
                               <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
                                 Every {item.intervalKm.toLocaleString()} km
+                                {item.alternateParentId && (() => {
+                                  const parent = maintenanceItems.find(i => i.id === item.alternateParentId);
+                                  return parent ? ` · alt w/ ${parent.name}` : '';
+                                })()}
                               </p>
                             </div>
                           </div>
@@ -1311,8 +1422,9 @@ export default function Dashboard() {
                 Add New Task
               </p>
               <form onSubmit={handleAddMaintenanceItem} className="space-y-3">
-                <input type="text" required className={inputCls} placeholder="Task name (e.g. Engine Oil)"
+                <input type="text" required className={inputCls} placeholder="Task name (e.g. Gear Oil)"
                        value={newItemName} onChange={e => setNewItemName(e.target.value)} />
+
                 <div className="grid grid-cols-2 gap-3">
                   <select className={inputCls} value={newItemCategory}
                           onChange={e => setNewItemCategory(e.target.value as MaintenanceCategory)}>
@@ -1325,15 +1437,82 @@ export default function Dashboard() {
                     <option value="tires">Tires</option>
                     <option value="other">Other / CVT</option>
                   </select>
-                  <input type="number" required className={inputCls} placeholder="Interval (km)"
-                         value={newItemInterval} onChange={e => setNewItemInterval(e.target.value)} />
+                  {!newItemAlternate && (
+                    <input type="number" required className={inputCls} placeholder="Interval (km)"
+                           value={newItemInterval} onChange={e => setNewItemInterval(e.target.value)} />
+                  )}
+                  {newItemAlternate && (
+                    <div className={inputCls + " flex items-center text-xs"}
+                         style={{ opacity: 0.6, cursor: 'not-allowed' }}>
+                      Auto-calculated
+                    </div>
+                  )}
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <input type="number" className={inputCls} placeholder="Last done ODO"
-                         value={newItemLastDone} onChange={e => setNewItemLastDone(e.target.value)} />
-                  <input type="number" required className={inputCls} placeholder="Next scheduled ODO"
-                         value={newItemNextScheduled} onChange={e => setNewItemNextScheduled(e.target.value)} />
-                </div>
+
+                {/* Alternating cycle option */}
+                {maintenanceItems.length > 0 && (
+                  <div className="rounded-xl border p-3 space-y-2"
+                       style={{ borderColor: newItemAlternate ? 'var(--accent)' : 'var(--border)', background: 'var(--surface-secondary)' }}>
+                    <label className="flex items-center gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={newItemAlternate}
+                        onChange={e => {
+                          setNewItemAlternate(e.target.checked);
+                          if (e.target.checked && maintenanceItems.length > 0 && !newItemParentId) {
+                            setNewItemParentId(maintenanceItems[0].id);
+                          }
+                        }}
+                        className="rounded"
+                      />
+                      <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        Alternate with another task
+                      </span>
+                    </label>
+                    <p className="text-xs pl-5" style={{ color: 'var(--text-muted)' }}>
+                      e.g. Change gear oil every 2nd engine oil cycle
+                    </p>
+
+                    {newItemAlternate && (
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--text-secondary)' }}>Base Task</label>
+                          <select
+                            className={inputCls + " text-xs"}
+                            value={newItemParentId}
+                            onChange={e => setNewItemParentId(e.target.value)}
+                          >
+                            {maintenanceItems.map(item => (
+                              <option key={item.id} value={item.id}>{item.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--text-secondary)' }}>Every N-th Cycle</label>
+                          <select
+                            className={inputCls + " text-xs"}
+                            value={newItemAlternateFreq}
+                            onChange={e => setNewItemAlternateFreq(parseInt(e.target.value, 10))}
+                          >
+                            <option value={2}>Every 2nd cycle</option>
+                            <option value={3}>Every 3rd cycle</option>
+                            <option value={4}>Every 4th cycle</option>
+                          </select>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {!newItemAlternate && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <input type="number" className={inputCls} placeholder="Last done ODO"
+                           value={newItemLastDone} onChange={e => setNewItemLastDone(e.target.value)} />
+                    <input type="number" required className={inputCls} placeholder="Next scheduled ODO"
+                           value={newItemNextScheduled} onChange={e => setNewItemNextScheduled(e.target.value)} />
+                  </div>
+                )}
+
                 <button type="submit" className="btn-primary w-full justify-center py-2.5 cursor-pointer">
                   <Plus className="w-4 h-4" /> Add Task
                 </button>

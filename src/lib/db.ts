@@ -366,6 +366,7 @@ class FirebaseDbService implements DbService {
         year: data.year,
         currentOdo: data.currentOdo,
         createdAt: data.createdAt,
+        imageUrl: data.imageUrl ?? undefined,  // ← was missing — caused images to vanish on refresh
       });
     });
     return result;
@@ -419,6 +420,8 @@ class FirebaseDbService implements DbService {
         nextScheduledOdo: data.nextScheduledOdo,
         lastDoneDate: data.lastDoneDate,
         notes: data.notes,
+        alternateParentId: data.alternateParentId,
+        alternateFrequency: data.alternateFrequency,
       });
     });
     return result;
@@ -549,6 +552,8 @@ class FirebaseDbService implements DbService {
         nextScheduledOdo: nextScheduledOdo,
         lastDoneDate: logData.dateDone,
         notes: itemData.notes,
+        alternateParentId: itemData.alternateParentId,
+        alternateFrequency: itemData.alternateFrequency,
       },
     };
   }

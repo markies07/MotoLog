@@ -13,6 +13,13 @@ export const metadata: Metadata = {
   title: "MotoLog – Motorcycle Maintenance Cycle Tracker",
   description:
     "Track your motorcycle maintenance schedules and prevent cycle drift. Log service history, monitor odometer intervals, and never miss an oil change again.",
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.ico', sizes: '32x32' },
+    ],
+    apple: '/favicon.svg',
+  },
 };
 
 export default function RootLayout({

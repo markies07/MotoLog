@@ -1,0 +1,34 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Dark background circle -->
+  <rect width="32" height="32" rx="8" fill="#0f172a"/>
+  <!-- Motorcycle icon scaled to 28x18 centered in 32x32 -->
+  <!-- Scale factor: 28/110 ~ 0.255 for x, 18/72 ~ 0.25 for y, offset x+2 y+7 -->
+  <g transform="translate(2, 7) scale(0.255)">
+    <!-- Rear wheel -->
+    <circle cx="21" cy="50" r="16" stroke="white" stroke-width="5" fill="none"/>
+    <circle cx="21" cy="50" r="3.5" fill="white"/>
+    <!-- Front wheel -->
+    <circle cx="88" cy="50" r="16" stroke="white" stroke-width="5" fill="none"/>
+    <circle cx="88" cy="50" r="3.5" fill="white"/>
+    <!-- Frame -->
+    <path d="M35 50 L42 30 L60 26 L76 34 L88 50" stroke="white" stroke-width="4" stroke-linejoin="round" fill="none"/>
+    <!-- Engine block -->
+    <rect x="42" y="36" width="26" height="16" rx="3" fill="rgba(255,255,255,0.2)" stroke="white" stroke-width="1.5"/>
+    <!-- Fuel tank -->
+    <path d="M44 26 Q55 18 68 24 L72 34 L42 34 Z" fill="rgba(255,255,255,0.15)" stroke="white" stroke-width="1.2"/>
+    <!-- Body panel -->
+    <path d="M60 26 L76 34 L80 44 L72 50 L52 50 L42 34 Z" fill="rgba(255,255,255,0.1)" stroke="white" stroke-width="1"/>
+    <!-- Seat -->
+    <path d="M42 30 Q50 24 60 26" stroke="white" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <!-- Front fork -->
+    <line x1="76" y1="34" x2="84" y2="50" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
+    <!-- Handlebars -->
+    <path d="M73 28 L78 22 L84 22" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Exhaust -->
+    <path d="M42 44 Q30 46 25 50" stroke="rgba(255,255,255,0.5)" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <!-- Headlight -->
+    <ellipse cx="90" cy="34" rx="5" ry="4" fill="rgba(255,255,255,0.9)"/>
+    <!-- Tail light -->
+    <rect x="35" y="30" width="4" height="2" rx="0.5" fill="#ef4444" opacity="0.9"/>
+  </g>
+</svg>

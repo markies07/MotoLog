@@ -21,6 +21,8 @@ export interface MaintenanceItem {
   nextScheduledOdo: number;
   lastDoneDate: string; // YYYY-MM-DD
   notes?: string;
+  alternateParentId?: string; // ID of the parent task this alternates with
+  alternateFrequency?: number; // e.g. 2 for every 2nd cycle of parent task
 }
 
 export interface MaintenanceLog {
