@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   Bike, Gauge, Plus, Trash2, History, Calendar,
   CheckCircle2, Droplet, Sparkles, Wrench, RefreshCw,
-  Info, LogOut, User, ChevronDown, AlertTriangle, Check
+  Info, LogOut, User, ChevronDown, AlertTriangle, Check, Pencil
 } from 'lucide-react';
 import { isFirebaseConfigured, localDb, firebaseDb } from '../lib/db';
 import { Motorcycle, MaintenanceItem, MaintenanceLog, MaintenanceCategory } from '../types';
@@ -365,6 +365,20 @@ export default function Dashboard() {
   const [newItemAlternate, setNewItemAlternate] = useState(false);
   const [newItemParentId, setNewItemParentId] = useState('');
   const [newItemAlternateFreq, setNewItemAlternateFreq] = useState(2);
+  const [newItemAlternateDoneStatus, setNewItemAlternateDoneStatus] = useState<'yes' | 'no'>('no');
+
+  // Edit item modal state
+  const [showEditItemModal, setShowEditItemModal] = useState(false);
+  const [editingItem, setEditingItem] = useState<MaintenanceItem | null>(null);
+  const [editItemName, setEditItemName] = useState('');
+  const [editItemCategory, setEditItemCategory] = useState<MaintenanceCategory>('engine_oil');
+  const [editItemInterval, setEditItemInterval] = useState('');
+  const [editItemLastDone, setEditItemLastDone] = useState('');
+  const [editItemNextScheduled, setEditItemNextScheduled] = useState('');
+  const [editItemAlternate, setEditItemAlternate] = useState(false);
+  const [editItemParentId, setEditItemParentId] = useState('');
+  const [editItemAlternateFreq, setEditItemAlternateFreq] = useState(2);
+  const [editItemAlternateDoneStatus, setEditItemAlternateDoneStatus] = useState<'yes' | 'no'>('no');
 
   // New modals
   const [showVehicleInfoModal, setShowVehicleInfoModal] = useState(false);
@@ -527,14 +541,25 @@ export default function Dashboard() {
       const parent = maintenanceItems.find(i => i.id === newItemParentId);
       if (!parent) return;
       const derivedInterval = parent.intervalKm * newItemAlternateFreq;
-      // Next = parent's lastDoneOdo + derived interval
-      const derivedNext = (parent.lastDoneOdo || activeMotorcycle.currentOdo) + derivedInterval;
+      let derivedNext: number;
+      let lastDoneOdo: number;
+
+      if (newItemAlternateDoneStatus === 'yes') {
+        // Done on last base cycle -> due in Frequency cycles
+        lastDoneOdo = parent.lastDoneOdo;
+        derivedNext = parent.lastDoneOdo + derivedInterval;
+      } else {
+        // Not done yet / due on upcoming base cycle
+        derivedNext = parent.nextScheduledOdo;
+        lastDoneOdo = derivedNext - derivedInterval;
+      }
+
       const newItem = await activeDb.createMaintenanceItem({
         motorcycleId: activeMotorcycle.id,
         name: newItemName,
         category: newItemCategory,
         intervalKm: derivedInterval,
-        lastDoneOdo: parent.lastDoneOdo,
+        lastDoneOdo,
         nextScheduledOdo: derivedNext,
         lastDoneDate: parent.lastDoneDate || '',
         alternateParentId: newItemParentId,
@@ -564,6 +589,62 @@ export default function Dashboard() {
     setNewItemAlternate(false);
     setNewItemParentId('');
     setNewItemAlternateFreq(2);
+    setNewItemAlternateDoneStatus('no');
+  };
+
+  const handleOpenEditModal = (item: MaintenanceItem) => {
+    setEditingItem(item);
+    setEditItemName(item.name);
+    setEditItemCategory(item.category);
+    setEditItemInterval(item.intervalKm.toString());
+    setEditItemLastDone(item.lastDoneOdo ? item.lastDoneOdo.toString() : '');
+    setEditItemNextScheduled(item.nextScheduledOdo.toString());
+    setEditItemAlternate(!!item.alternateParentId);
+    setEditItemParentId(item.alternateParentId || (maintenanceItems.find(i => i.id !== item.id)?.id || ''));
+    setEditItemAlternateFreq(item.alternateFrequency || 2);
+    setEditItemAlternateDoneStatus('no');
+    setShowEditItemModal(true);
+  };
+
+  const handleUpdateMaintenanceItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingItem || !editItemName) return;
+
+    let intervalKm = parseInt(editItemInterval, 10) || editingItem.intervalKm;
+    let nextScheduledOdo = parseInt(editItemNextScheduled, 10) || editingItem.nextScheduledOdo;
+    let lastDoneOdo = editItemLastDone ? parseInt(editItemLastDone, 10) : editingItem.lastDoneOdo;
+    let alternateParentId: string | undefined = editItemAlternate ? editItemParentId : undefined;
+    let alternateFrequency: number | undefined = editItemAlternate ? editItemAlternateFreq : undefined;
+
+    if (editItemAlternate && editItemParentId) {
+      const parent = maintenanceItems.find(i => i.id === editItemParentId);
+      if (parent) {
+        intervalKm = parent.intervalKm * editItemAlternateFreq;
+        if (editItemAlternateDoneStatus === 'yes') {
+          lastDoneOdo = parent.lastDoneOdo;
+          nextScheduledOdo = parent.lastDoneOdo + intervalKm;
+        } else {
+          nextScheduledOdo = parent.nextScheduledOdo;
+          lastDoneOdo = nextScheduledOdo - intervalKm;
+        }
+      }
+    }
+
+    const updatedItem: MaintenanceItem = {
+      ...editingItem,
+      name: editItemName,
+      category: editItemCategory,
+      intervalKm,
+      lastDoneOdo,
+      nextScheduledOdo,
+      alternateParentId,
+      alternateFrequency,
+    };
+
+    await activeDb.updateMaintenanceItem(updatedItem);
+    setMaintenanceItems(prev => prev.map(i => i.id === updatedItem.id ? updatedItem : i));
+    setShowEditItemModal(false);
+    setEditingItem(null);
   };
 
   const handleDeleteLog = async (logId: string) => {
@@ -941,7 +1022,9 @@ export default function Dashboard() {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {maintenanceItems.map(item => {
+                {[...maintenanceItems]
+                  .sort((a, b) => (a.nextScheduledOdo - activeMotorcycle.currentOdo) - (b.nextScheduledOdo - activeMotorcycle.currentOdo))
+                  .map(item => {
                   const diff = item.nextScheduledOdo - activeMotorcycle.currentOdo;
                   const percentUsed = Math.max(0, Math.min(100,
                     ((activeMotorcycle.currentOdo - item.lastDoneOdo) / item.intervalKm) * 100
@@ -972,11 +1055,18 @@ export default function Dashboard() {
                               </p>
                             </div>
                           </div>
-                          <button onClick={() => handleDeleteItem(item.id)} title="Delete"
-                                  className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg transition-all hover:bg-red-50 cursor-pointer"
-                                  style={{ color: 'var(--text-muted)' }}>
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-all">
+                            <button onClick={() => handleOpenEditModal(item)} title="Edit Task"
+                                    className="p-1.5 rounded-lg transition-all hover:bg-blue-50 cursor-pointer"
+                                    style={{ color: 'var(--text-muted)' }}>
+                              <Pencil className="w-3.5 h-3.5 hover:text-blue-600" />
+                            </button>
+                            <button onClick={() => handleDeleteItem(item.id)} title="Delete Task"
+                                    className="p-1.5 rounded-lg transition-all hover:bg-red-50 cursor-pointer"
+                                    style={{ color: 'var(--text-muted)' }}>
+                              <Trash2 className="w-3.5 h-3.5 hover:text-red-600" />
+                            </button>
+                          </div>
                         </div>
 
                         {/* Status badge */}
@@ -1401,17 +1491,32 @@ export default function Dashboard() {
                         <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>{item.name}</p>
                         <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                           Every {item.intervalKm.toLocaleString()} km
+                          {item.alternateParentId && (() => {
+                            const parent = maintenanceItems.find(i => i.id === item.alternateParentId);
+                            return parent ? ` · alt w/ ${parent.name}` : '';
+                          })()}
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteItem(item.id)}
-                      className="p-1.5 rounded-lg transition-all hover:bg-red-50 cursor-pointer"
-                      style={{ color: 'var(--text-muted)' }}
-                      title="Delete task">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowScheduleSettings(false);
+                          handleOpenEditModal(item);
+                        }}
+                        className="p-1.5 rounded-lg transition-all hover:bg-blue-50 cursor-pointer text-slate-400 hover:text-blue-600"
+                        title="Edit task">
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteItem(item.id)}
+                        className="p-1.5 rounded-lg transition-all hover:bg-red-50 cursor-pointer text-slate-400 hover:text-red-600"
+                        title="Delete task">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1442,8 +1547,7 @@ export default function Dashboard() {
                            value={newItemInterval} onChange={e => setNewItemInterval(e.target.value)} />
                   )}
                   {newItemAlternate && (
-                    <div className={inputCls + " flex items-center text-xs"}
-                         style={{ opacity: 0.6, cursor: 'not-allowed' }}>
+                    <div className={inputCls + " flex items-center text-xs opacity-60 cursor-not-allowed"}>
                       Auto-calculated
                     </div>
                   )}
@@ -1474,30 +1578,60 @@ export default function Dashboard() {
                     </p>
 
                     {newItemAlternate && (
-                      <div className="grid grid-cols-2 gap-2 pt-1">
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--text-secondary)' }}>Base Task</label>
-                          <select
-                            className={inputCls + " text-xs"}
-                            value={newItemParentId}
-                            onChange={e => setNewItemParentId(e.target.value)}
-                          >
-                            {maintenanceItems.map(item => (
-                              <option key={item.id} value={item.id}>{item.name}</option>
-                            ))}
-                          </select>
+                      <div className="space-y-2 pt-1">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--text-secondary)' }}>Base Task</label>
+                            <select
+                              className={inputCls + " text-xs"}
+                              value={newItemParentId}
+                              onChange={e => setNewItemParentId(e.target.value)}
+                            >
+                              {maintenanceItems.map(item => (
+                                <option key={item.id} value={item.id}>{item.name}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--text-secondary)' }}>Every N-th Cycle</label>
+                            <select
+                              className={inputCls + " text-xs"}
+                              value={newItemAlternateFreq}
+                              onChange={e => setNewItemAlternateFreq(parseInt(e.target.value, 10))}
+                            >
+                              <option value={2}>Every 2nd cycle</option>
+                              <option value={3}>Every 3rd cycle</option>
+                              <option value={4}>Every 4th cycle</option>
+                            </select>
+                          </div>
                         </div>
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--text-secondary)' }}>Every N-th Cycle</label>
-                          <select
-                            className={inputCls + " text-xs"}
-                            value={newItemAlternateFreq}
-                            onChange={e => setNewItemAlternateFreq(parseInt(e.target.value, 10))}
-                          >
-                            <option value={2}>Every 2nd cycle</option>
-                            <option value={3}>Every 3rd cycle</option>
-                            <option value={4}>Every 4th cycle</option>
-                          </select>
+
+                        <div className="pt-2 border-t mt-2" style={{ borderColor: 'var(--border)' }}>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+                            Status for upcoming base cycle
+                          </label>
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => setNewItemAlternateDoneStatus('no')}
+                              className={`p-2 rounded-lg border text-left cursor-pointer transition-all ${
+                                newItemAlternateDoneStatus === 'no' ? 'border-blue-600 bg-blue-50/70 font-semibold' : 'border-gray-200 bg-white'
+                              }`}
+                            >
+                              <div className="font-semibold text-slate-800">Due Next Cycle</div>
+                              <div className="text-[10px] text-slate-500">Change on next cycle</div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setNewItemAlternateDoneStatus('yes')}
+                              className={`p-2 rounded-lg border text-left cursor-pointer transition-all ${
+                                newItemAlternateDoneStatus === 'yes' ? 'border-blue-600 bg-blue-50/70 font-semibold' : 'border-gray-200 bg-white'
+                              }`}
+                            >
+                              <div className="font-semibold text-slate-800">Already Done</div>
+                              <div className="text-[10px] text-slate-500">Skip next, due in 2 cycles</div>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -1519,6 +1653,144 @@ export default function Dashboard() {
               </form>
             </div>
           </div>
+        </Modal>
+      )}
+
+      {/* 7. Edit Maintenance Item Modal */}
+      {showEditItemModal && editingItem && activeMotorcycle && (
+        <Modal title="Edit Maintenance Task" icon={Pencil} onClose={() => setShowEditItemModal(false)}
+               footer={<>
+                 <button type="button" onClick={() => setShowEditItemModal(false)} className="btn-secondary flex-1 justify-center py-2.5 cursor-pointer">Cancel</button>
+                 <button form="edit-item-form" type="submit" className="btn-primary flex-1 justify-center py-2.5 cursor-pointer">Save Changes</button>
+               </>}>
+          <form id="edit-item-form" onSubmit={handleUpdateMaintenanceItem} className="space-y-4">
+            <Field label="Task Name">
+              <input type="text" required className={inputCls} placeholder="e.g. Engine Oil Change"
+                     value={editItemName} onChange={e => setEditItemName(e.target.value)} />
+            </Field>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Category">
+                <select className={inputCls} value={editItemCategory}
+                        onChange={e => setEditItemCategory(e.target.value as MaintenanceCategory)}>
+                  <option value="engine_oil">Engine Oil</option>
+                  <option value="gear_oil">Gear Oil</option>
+                  <option value="spark_plug">Spark Plug</option>
+                  <option value="air_filter">Air Filter</option>
+                  <option value="brake_pads">Brake Pads</option>
+                  <option value="coolant">Coolant</option>
+                  <option value="tires">Tires</option>
+                  <option value="other">Other / CVT</option>
+                </select>
+              </Field>
+              <Field label="Interval (km)">
+                <input
+                  type="number"
+                  required
+                  disabled={editItemAlternate}
+                  className={inputCls + (editItemAlternate ? ' opacity-60 cursor-not-allowed' : '')}
+                  placeholder="e.g. 1500"
+                  value={editItemInterval}
+                  onChange={e => setEditItemInterval(e.target.value)}
+                />
+              </Field>
+            </div>
+
+            {/* Alternating cycle option */}
+            {maintenanceItems.filter(i => i.id !== editingItem.id).length > 0 && (
+              <div className="rounded-xl border p-3 space-y-2"
+                   style={{ borderColor: editItemAlternate ? 'var(--accent)' : 'var(--border)', background: 'var(--surface-secondary)' }}>
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editItemAlternate}
+                    onChange={e => {
+                      setEditItemAlternate(e.target.checked);
+                      if (e.target.checked && !editItemParentId) {
+                        const firstOther = maintenanceItems.find(i => i.id !== editingItem.id);
+                        if (firstOther) setEditItemParentId(firstOther.id);
+                      }
+                    }}
+                    className="rounded"
+                  />
+                  <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                    Alternate with another task
+                  </span>
+                </label>
+
+                {editItemAlternate && (
+                  <div className="space-y-3 pt-1">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--text-secondary)' }}>Base Task</label>
+                        <select
+                          className={inputCls + " text-xs"}
+                          value={editItemParentId}
+                          onChange={e => setEditItemParentId(e.target.value)}
+                        >
+                          {maintenanceItems.filter(i => i.id !== editingItem.id).map(item => (
+                            <option key={item.id} value={item.id}>{item.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--text-secondary)' }}>Every N-th Cycle</label>
+                        <select
+                          className={inputCls + " text-xs"}
+                          value={editItemAlternateFreq}
+                          onChange={e => setEditItemAlternateFreq(parseInt(e.target.value, 10))}
+                        >
+                          <option value={2}>Every 2nd cycle</option>
+                          <option value={3}>Every 3rd cycle</option>
+                          <option value={4}>Every 4th cycle</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+                        Status for upcoming base cycle
+                      </label>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setEditItemAlternateDoneStatus('no')}
+                          className={`p-2 rounded-lg border text-left cursor-pointer transition-all ${
+                            editItemAlternateDoneStatus === 'no' ? 'border-blue-600 bg-blue-50/70 font-semibold' : 'border-gray-200 bg-white'
+                          }`}
+                        >
+                          <div className="font-semibold text-slate-800">Due Next Cycle</div>
+                          <div className="text-[10px] text-slate-500">Change on next cycle</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditItemAlternateDoneStatus('yes')}
+                          className={`p-2 rounded-lg border text-left cursor-pointer transition-all ${
+                            editItemAlternateDoneStatus === 'yes' ? 'border-blue-600 bg-blue-50/70 font-semibold' : 'border-gray-200 bg-white'
+                          }`}
+                        >
+                          <div className="font-semibold text-slate-800">Already Done</div>
+                          <div className="text-[10px] text-slate-500">Skip next, due in 2 cycles</div>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!editItemAlternate && (
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Last Done ODO (km)">
+                  <input type="number" className={inputCls} placeholder="0 if never"
+                         value={editItemLastDone} onChange={e => setEditItemLastDone(e.target.value)} />
+                </Field>
+                <Field label="Next Scheduled ODO (km)">
+                  <input type="number" required className={inputCls} placeholder="e.g. 2500"
+                         value={editItemNextScheduled} onChange={e => setEditItemNextScheduled(e.target.value)} />
+                </Field>
+              </div>
+            )}
+          </form>
         </Modal>
       )}
 
