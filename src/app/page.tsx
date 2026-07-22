@@ -1029,10 +1029,19 @@ export default function Dashboard() {
                   const percentUsed = Math.max(0, Math.min(100,
                     ((activeMotorcycle.currentOdo - item.lastDoneOdo) / item.intervalKm) * 100
                   ));
+                  const badgeText =
+                    diff <= 0   ? `Overdue · Target: ${item.nextScheduledOdo.toLocaleString()} km`
+                  : diff <= 200 ? `Due Soon · Target: ${item.nextScheduledOdo.toLocaleString()} km`
+                  :               `Target: ${item.nextScheduledOdo.toLocaleString()} km`;
+
+                  const remainingText =
+                    diff <= 0   ? `Overdue by ${Math.abs(diff).toLocaleString()} km`
+                  :               `${diff.toLocaleString()} km remaining`;
+
                   const status =
-                    diff <= 0   ? { text: `Overdue by ${Math.abs(diff).toLocaleString()} km`, color: 'var(--danger)',  bg: 'var(--danger-bg)',  bar: '#dc2626' }
-                  : diff <= 200 ? { text: `Due in ${diff.toLocaleString()} km`,               color: 'var(--warning)', bg: 'var(--warning-bg)', bar: '#d97706' }
-                  :               { text: `${diff.toLocaleString()} km remaining`,              color: 'var(--success)', bg: 'var(--success-bg)', bar: '#059669' };
+                    diff <= 0   ? { badgeText, remainingText, color: 'var(--danger)',  bg: 'var(--danger-bg)',  bar: '#dc2626' }
+                  : diff <= 200 ? { badgeText, remainingText, color: 'var(--warning)', bg: 'var(--warning-bg)', bar: '#d97706' }
+                  :               { badgeText, remainingText, color: 'var(--success)', bg: 'var(--success-bg)', bar: '#059669' };
 
                   return (
                     <div key={item.id} className="card p-5 flex flex-col justify-between group animate-in">
@@ -1069,11 +1078,11 @@ export default function Dashboard() {
                           </div>
                         </div>
 
-                        {/* Status badge */}
+                        {/* Status badge: Highlighted Target ODO */}
                         <div className="mb-3">
                           <span className="inline-block px-2.5 py-1 rounded-full text-xs font-bold"
                                 style={{ color: status.color, background: status.bg }}>
-                            {status.text}
+                            {status.badgeText}
                           </span>
                         </div>
                       </div>
@@ -1081,8 +1090,8 @@ export default function Dashboard() {
                       {/* Progress */}
                       <div>
                         <div className="flex justify-between text-xs mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                          <span>{status.remainingText}</span>
                           <span>Last: {item.lastDoneOdo.toLocaleString()} km</span>
-                          <span>Next: {item.nextScheduledOdo.toLocaleString()} km</span>
                         </div>
                         <div className="w-full h-1.5 rounded-full mb-3" style={{ background: 'var(--border)' }}>
                           <div className="h-full rounded-full transition-all duration-500"
