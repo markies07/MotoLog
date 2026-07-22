@@ -338,6 +338,17 @@ class LocalStorageDbService implements DbService {
 // FIREBASE FIRESTORE PROVIDER
 // ==========================================
 
+// Helper to remove undefined fields before sending payload to Firestore
+function removeUndefinedFields<T extends Record<string, any>>(obj: T): T {
+  const cleaned: Record<string, any> = {};
+  Object.keys(obj).forEach((key) => {
+    if (obj[key] !== undefined) {
+      cleaned[key] = obj[key];
+    }
+  });
+  return cleaned as T;
+}
+
 // We will dynamically import Firebase modules on client side to avoid compilation or environment issues.
 class FirebaseDbService implements DbService {
   isDemoMode = false;
@@ -375,11 +386,11 @@ class FirebaseDbService implements DbService {
   async createMotorcycle(userId: string, data: Omit<Motorcycle, 'id' | 'createdAt'>): Promise<Motorcycle> {
     const db = await this.getFirestore();
     const { collection, addDoc } = await import('firebase/firestore');
-    const motorcycleData = {
+    const motorcycleData = removeUndefinedFields({
       ...data,
       userId,
       createdAt: Date.now(),
-    };
+    });
     const docRef = await addDoc(collection(db, 'motorcycles'), motorcycleData);
     return {
       ...data,
@@ -430,7 +441,8 @@ class FirebaseDbService implements DbService {
   async createMaintenanceItem(data: Omit<MaintenanceItem, 'id'>): Promise<MaintenanceItem> {
     const db = await this.getFirestore();
     const { collection, addDoc } = await import('firebase/firestore');
-    const docRef = await addDoc(collection(db, 'maintenance_items'), data);
+    const cleanedData = removeUndefinedFields(data);
+    const docRef = await addDoc(collection(db, 'maintenance_items'), cleanedData);
     return {
       ...data,
       id: docRef.id,
@@ -441,8 +453,9 @@ class FirebaseDbService implements DbService {
     const db = await this.getFirestore();
     const { doc, updateDoc } = await import('firebase/firestore');
     const { id, ...data } = item;
+    const cleanedData = removeUndefinedFields(data);
     const itemRef = doc(db, 'maintenance_items', id);
-    await updateDoc(itemRef, data);
+    await updateDoc(itemRef, cleanedData);
   }
 
   async deleteMaintenanceItem(itemId: string): Promise<void> {
@@ -509,10 +522,10 @@ class FirebaseDbService implements DbService {
     const baseOdo = forceAlign ? logData.odoDone : itemData.nextScheduledOdo;
     const nextScheduledOdo = baseOdo + itemData.intervalKm;
 
-    const newLogData = {
+    const newLogData = removeUndefinedFields({
       ...logData,
       createdAt: Date.now(),
-    };
+    });
 
     const batch = writeBatch(db);
     
