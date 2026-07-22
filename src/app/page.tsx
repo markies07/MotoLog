@@ -284,6 +284,40 @@ function Modal({ title, icon: Icon, onClose, children, footer }: {
   );
 }
 
+function compressImage(file: File, maxWidth = 800, maxHeight = 600, quality = 0.75): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+        if (width > height) {
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+        } else {
+          if (height > maxHeight) {
+            width = Math.round((width * maxHeight) / height);
+            height = maxHeight;
+          }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 // ─── MAIN DASHBOARD ────────────────────────────────────────────────────────
 export default function Dashboard() {
   const { user, authLoading, signInWithGoogle, signOut } = useAuth();
@@ -696,15 +730,15 @@ export default function Dashboard() {
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file || !activeMotorcycle) return;
-                      const reader = new FileReader();
-                      reader.onload = async (ev) => {
-                        const url = ev.target?.result as string;
+                      try {
+                        const url = await compressImage(file);
                         await activeDb.updateMotorcycleImage(activeMotorcycle.id, url);
                         const updated = { ...activeMotorcycle, imageUrl: url };
                         setActiveMotorcycle(updated);
                         setMotorcycles(prev => prev.map(m => m.id === activeMotorcycle.id ? updated : m));
-                      };
-                      reader.readAsDataURL(file);
+                      } catch (err) {
+                        console.error('Failed to upload image:', err);
+                      }
                     }}
                   />
                 </div>
@@ -724,15 +758,15 @@ export default function Dashboard() {
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file || !activeMotorcycle) return;
-                      const reader = new FileReader();
-                      reader.onload = async (ev) => {
-                        const url = ev.target?.result as string;
+                      try {
+                        const url = await compressImage(file);
                         await activeDb.updateMotorcycleImage(activeMotorcycle.id, url);
                         const updated = { ...activeMotorcycle, imageUrl: url };
                         setActiveMotorcycle(updated);
                         setMotorcycles(prev => prev.map(m => m.id === activeMotorcycle.id ? updated : m));
-                      };
-                      reader.readAsDataURL(file);
+                      } catch (err) {
+                        console.error('Failed to update image:', err);
+                      }
                     }}
                   />
                 </label>
