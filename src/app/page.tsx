@@ -122,22 +122,15 @@ function MotorcycleLogo() {
 }
 
 function useAuth() {
-  const [user, setUser] = useState<FirebaseUser | null>(() => {
-    if (typeof window !== 'undefined' && !hasConfig) {
-      return { uid: 'demo-user', displayName: 'Demo User', email: null, photoURL: null };
-    }
-    return null;
-  });
-  
-  const [authLoading, setAuthLoading] = useState(() => {
-    if (typeof window !== 'undefined' && !hasConfig) {
-      return false;
-    }
-    return true;
-  });
+  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
-    if (!hasConfig) return;
+    if (!hasConfig) {
+      setUser({ uid: 'demo-user', displayName: 'Demo User', email: null, photoURL: null });
+      setAuthLoading(false);
+      return;
+    }
 
     let unsubscribe: (() => void) | undefined;
     (async () => {
