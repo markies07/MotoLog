@@ -464,8 +464,7 @@ class FirebaseDbService implements DbService {
     const { collection, query, where, orderBy, getDocs } = await import('firebase/firestore');
     const q = query(
       collection(db, 'maintenance_logs'),
-      where('motorcycleId', '==', motorcycleId),
-      orderBy('createdAt', 'desc')
+      where('motorcycleId', '==', motorcycleId)
     );
     const querySnapshot = await getDocs(q);
     const result: MaintenanceLog[] = [];
@@ -484,6 +483,8 @@ class FirebaseDbService implements DbService {
         createdAt: data.createdAt,
       });
     });
+    // Sort in memory by createdAt descending to avoid composite index error
+    result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return result;
   }
 
