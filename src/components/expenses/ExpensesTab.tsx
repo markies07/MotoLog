@@ -163,7 +163,7 @@ export default function ExpensesTab({ logs, fuelLogs, currentOdo }: {
       <div className="card p-5">
         <h3 className="text-sm font-bold mb-4" style={{ color: 'var(--text-primary)' }}>Maintenance by category (all-time)</h3>
         {byCategory.length === 0 ? (
-          <p className="text-xs py-4 text-center" style={{ color: 'var(--text-muted)' }}>Wala pang naitalang gastos sa maintenance.</p>
+          <p className="text-xs py-4 text-center" style={{ color: 'var(--text-muted)' }}>No maintenance costs recorded yet.</p>
         ) : (
           <div className="space-y-3">
             {byCategory.map(c => (

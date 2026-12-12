@@ -18,7 +18,7 @@ export default function ReceiptScanButton({ onResult }: { onResult: (data: Recei
       const data = await scanReceipt(await fileToAiImage(file));
       const found = Object.values(data).filter(v => v !== undefined).length;
       onResult(data);
-      setMessage(found > 0 ? 'Na-fill na mula sa resibo. Pakicheck bago i-save.' : 'Walang nabasang detalye. Pakitype na lang.');
+      setMessage(found > 0 ? 'Filled in from the receipt. Please check before saving.' : 'Could not read any details. Please type them in.');
     } catch (err) {
       setMessage(describeAiError(err));
     } finally {
@@ -32,7 +32,7 @@ export default function ReceiptScanButton({ onResult }: { onResult: (data: Recei
              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border-[1.5px] border-dashed text-xs font-semibold cursor-pointer transition-all"
              style={{ borderColor: 'var(--accent)', color: 'var(--accent)', background: 'var(--accent-light)', opacity: busy ? 0.7 : 1 }}>
         {busy ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ScanLine className="w-4 h-4" />}
-        {busy ? 'Binabasa ang resibo…' : 'Scan resibo gamit ang AI'}
+        {busy ? 'Reading receipt…' : 'Scan receipt with AI'}
       </label>
       <input id={inputId} type="file" accept="image/*" capture="environment" className="hidden" disabled={busy}
              onChange={e => {

@@ -35,7 +35,7 @@ export default function AppHeader({ user, motorcycles, activeMotorcycle, onSelec
     const on = await setRemindersEnabled(!reminders);
     setReminders(on);
     if (on) onRemindersEnabled();
-    else if (!reminders) alert('Na-block ang notifications. I-allow ito sa browser settings para sa site na ito.');
+    else if (!reminders) alert('Notifications are blocked. Allow them for this site in your browser settings.');
   };
 
   return (

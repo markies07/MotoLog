@@ -42,7 +42,7 @@ async function getModel(systemInstruction?: string, json = false): Promise<Gener
 function toParts(turn: Pick<ChatTurn, 'text' | 'image'>): Part[] {
   const parts: Part[] = [];
   if (turn.image) parts.push({ inlineData: { mimeType: turn.image.mimeType, data: turn.image.base64 } });
-  parts.push({ text: turn.text || 'Ano ang nakikita mo sa larawang ito?' });
+  parts.push({ text: turn.text || 'What do you see in this photo?' });
   return parts;
 }
 
@@ -99,16 +99,16 @@ export async function scanReceipt(image: ChatImage): Promise<ReceiptData> {
 export function describeAiError(err: unknown) {
   const message = err instanceof Error ? err.message : String(err);
   if (/app.?check|attestation|recaptcha/i.test(message)) {
-    return 'Kailangan munang i-setup ang Firebase App Check para gumana ang AI. (App Check setup needed.)';
+    return 'Firebase App Check needs to be set up before the AI can answer.';
   }
   if (/not enabled|has not been used|SERVICE_DISABLED|api-not-enabled|ACCESS_DENIED|permission denied on the service/i.test(message)) {
-    return 'Hindi pa naka-enable ang Firebase AI Logic sa Firebase project. (Enable AI Logic in the Firebase Console.)';
+    return 'Firebase AI Logic is not enabled for this project yet. Enable it in the Firebase Console.';
   }
   if (/quota|429|exhausted|rate/i.test(message)) {
-    return 'Naabot na ang libreng limit ng AI ngayon. Subukan ulit mamaya. (Free AI limit reached, try again later.)';
+    return 'The free AI limit has been reached for now. Please try again later.';
   }
   if (/network|failed to fetch|offline/i.test(message)) {
-    return 'Walang internet connection. Kailangan ng internet para sa AI. (You are offline.)';
+    return 'You are offline. The AI needs an internet connection.';
   }
-  return 'Hindi makasagot ang AI ngayon. Subukan ulit. (The AI could not answer, please retry.)';
+  return 'The AI could not answer right now. Please try again.';
 }

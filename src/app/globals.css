@@ -305,3 +305,13 @@ body::before {
 [data-theme='dark'] .moto-mark {
   filter: invert(0.9) !important;
 }
+
+/* iOS Safari zooms into any focused field whose text is under 16px and stays zoomed after typing.
+   16px on phones prevents that without disabling pinch-zoom for people who need it. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

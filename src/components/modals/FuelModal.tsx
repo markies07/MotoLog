@@ -14,7 +14,7 @@ export default function FuelModal({ currentOdo, lastPricePerLiter, onClose, onSa
 }) {
   const [date, setDate] = useState(todayISO());
   const [odo, setOdo] = useState(currentOdo.toString());
-  // Riders usually pay a peso amount ("₱200 na gas"), so liters are derived from amount ÷ price
+  // Riders usually pay a peso amount ("₱200 worth of gas"), so liters are derived from amount ÷ price
   const [amount, setAmount] = useState('');
   const [price, setPrice] = useState(lastPricePerLiter ? lastPricePerLiter.toString() : '');
   const [fullTank, setFullTank] = useState(true);
@@ -81,7 +81,7 @@ export default function FuelModal({ currentOdo, lastPricePerLiter, onClose, onSa
           <span>
             <span className="block text-xs font-bold" style={{ color: 'var(--text-primary)' }}>Full tank</span>
             <span className="block text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-              Pinuno ang tangke? Kailangan ito para makompyut ang km/L (full-to-full).
+              Did you fill the tank? This is needed to compute km/L (full-to-full).
             </span>
           </span>
         </label>

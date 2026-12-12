@@ -29,8 +29,8 @@ export function PapersBanner({ onOpen }: { onOpen: () => void }) {
             className="mb-4 w-full p-3 rounded-xl border flex items-center gap-2.5 text-left text-xs font-semibold cursor-pointer animate-in"
             style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning)', color: 'var(--warning)' }}>
       <FileWarning className="w-4 h-4 shrink-0" />
-      <span className="flex-1">May papeles na expired o malapit nang mag-expire (registration, insurance o license).</span>
-      <span className="underline shrink-0">Tingnan</span>
+      <span className="flex-1">A registration, insurance or license is expired or expiring soon.</span>
+      <span className="underline shrink-0">View</span>
     </button>
   );
 }

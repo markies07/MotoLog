@@ -93,21 +93,21 @@ export default function PapersTab({ motorcycle, profile, onUpdateMotorcycle, onS
         </form>
         {renewalMonth && (
           <p className="text-xs mt-2" style={{ color: 'var(--text-muted)' }}>
-            Batay sa huling digit ng plaka, ang LTO renewal month mo ay <strong style={{ color: 'var(--text-secondary)' }}>{renewalMonth}</strong>.
-            I-confirm pa rin sa OR/CR mo.
+            Based on the last digit of your plate, your LTO renewal month is <strong style={{ color: 'var(--text-secondary)' }}>{renewalMonth}</strong>.
+            Always confirm with your OR/CR.
           </p>
         )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <PaperCard key={`reg-${motorcycle.id}`} icon={FileText} title="OR/CR Registration" value={motorcycle.registrationExpiry}
-                   hint="Expiry ng registration (LTO)."
+                   hint="LTO registration expiry date."
                    onSave={date => onUpdateMotorcycle({ registrationExpiry: date })} />
         <PaperCard key={`ins-${motorcycle.id}`} icon={ShieldCheck} title="Insurance (CTPL)" value={motorcycle.insuranceExpiry}
-                   hint="Kailangan ang valid CTPL para makapag-renew ng registration."
+                   hint="A valid CTPL is required to renew your registration."
                    onSave={date => onUpdateMotorcycle({ insuranceExpiry: date })} />
         <PaperCard icon={IdCard} title="Driver's License" value={profile.licenseExpiry}
-                   hint="Para sa iyo, hindi lang sa motor na ito."
+                   hint="Yours, not tied to this motorcycle."
                    onSave={date => onSaveProfile({ ...profile, licenseExpiry: date })} />
       </div>
     </div>

@@ -5,13 +5,13 @@ import Modal from '../ui/Modal';
 
 // Based on the T-CLOCS pre-ride inspection
 const CHECKS = [
-  { id: 'tires', title: 'Gulong (Tires)', detail: 'Tamang hangin, walang laslas o pako, may sapat pang tread.' },
-  { id: 'brakes', title: 'Preno (Brakes)', detail: 'Kumakapit ang harap at likod na preno; hindi malambot ang lever.' },
-  { id: 'controls', title: 'Controls', detail: 'Maayos ang throttle (bumabalik), clutch at cables; malinaw ang salamin.' },
-  { id: 'lights', title: 'Ilaw at busina (Lights)', detail: 'Headlight, brake light, signal lights at busina gumagana.' },
-  { id: 'oil', title: 'Langis at fluids (Oil)', detail: 'Sapat ang engine oil, walang tagas ng langis, coolant o gasolina.' },
-  { id: 'chassis', title: 'Kadena / Chassis', detail: 'Tama ang lawlaw at may grasa ang kadena; walang lumuluwag na turnilyo.' },
-  { id: 'stand', title: 'Stand', detail: 'Bumabalik nang maayos ang side stand at center stand.' },
+  { id: 'tires', title: 'Tires', detail: 'Correct pressure, no cuts or nails, enough tread left.' },
+  { id: 'brakes', title: 'Brakes', detail: 'Front and rear brakes bite; levers are firm, not spongy.' },
+  { id: 'controls', title: 'Controls', detail: 'Throttle snaps back, clutch and cables work smoothly, mirrors are clear.' },
+  { id: 'lights', title: 'Lights & horn', detail: 'Headlight, brake light, turn signals and horn all work.' },
+  { id: 'oil', title: 'Oil & fluids', detail: 'Engine oil is topped up; no oil, coolant or fuel leaks.' },
+  { id: 'chassis', title: 'Chain & chassis', detail: 'Chain slack is right and lubed; no loose bolts.' },
+  { id: 'stand', title: 'Stand', detail: 'Side stand and center stand spring back properly.' },
 ];
 
 export default function PreRideChecklistModal({ motorcycleId, onClose }: { motorcycleId: string; onClose: () => void }) {
@@ -35,7 +35,7 @@ export default function PreRideChecklistModal({ motorcycleId, onClose }: { motor
     <Modal title="Pre-ride Check" icon={ClipboardCheck} onClose={onClose}
            footer={<button type="button" onClick={onClose} className="btn-primary flex-1 justify-center py-2.5 cursor-pointer">Done</button>}>
       <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-        Isang minutong check bago bumiyahe. Naka-save ang progress mo para sa araw na ito.
+        A one-minute check before you ride. Your progress is saved for today.
       </p>
       <div className="space-y-2">
         {CHECKS.map(c => {
@@ -54,7 +54,7 @@ export default function PreRideChecklistModal({ motorcycleId, onClose }: { motor
       </div>
       <p className="text-xs font-semibold flex items-center gap-1.5" style={{ color: done ? 'var(--success)' : 'var(--text-muted)' }}>
         {done && <CheckCircle2 className="w-4 h-4" />}
-        {done ? 'Ready to ride! Ingat sa biyahe.' : `${checked.length} of ${CHECKS.length} checked`}
+        {done ? 'Ready to ride! Ride safe.' : `${checked.length} of ${CHECKS.length} checked`}
       </p>
     </Modal>
   );

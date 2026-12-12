@@ -64,7 +64,7 @@ export default function AddMotorcycleModal({ onClose, onSave }: {
       <form id="motor-form" onSubmit={handleSubmit} className="space-y-4">
         <Field label="Popular model">
           <select className={inputCls} value={presetId} onChange={e => choosePreset(e.target.value)}>
-            <option value="" disabled>Pumili ng model…</option>
+            <option value="" disabled>Choose a model…</option>
             {makes.map(m => (
               <optgroup key={m} label={m}>
                 {POPULAR_MODELS.filter(p => p.make === m).map(p => (
@@ -72,7 +72,7 @@ export default function AddMotorcycleModal({ onClose, onSave }: {
                 ))}
               </optgroup>
             ))}
-            <option value={OTHER}>Other / wala sa listahan</option>
+            <option value={OTHER}>Other / not listed</option>
           </select>
         </Field>
 
@@ -117,7 +117,7 @@ export default function AddMotorcycleModal({ onClose, onSave }: {
               <label className="flex items-center gap-2.5 cursor-pointer">
                 <input type="checkbox" checked={useSchedule} onChange={e => setUseSchedule(e.target.checked)} />
                 <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                  Gamitin ang suggested maintenance schedule
+                  Use the suggested maintenance schedule
                 </span>
               </label>
               {useSchedule && (
@@ -134,7 +134,7 @@ export default function AddMotorcycleModal({ onClose, onSave }: {
                     ))}
                   </ul>
                   <p className="text-[11px] pl-6" style={{ color: 'var(--text-muted)' }}>
-                    Karaniwang interval ito sa PH. Sundin pa rin ang owner&apos;s manual mo. Puwedeng i-edit anytime.
+                    Typical intervals for the Philippines. Your owner&apos;s manual comes first. You can edit them anytime.
                   </p>
                 </>
               )}

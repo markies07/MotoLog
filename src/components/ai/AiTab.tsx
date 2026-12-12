@@ -9,10 +9,10 @@ import { FuelLog, MaintenanceItem, MaintenanceLog, Motorcycle } from '@/types';
 
 const MAX_STORED_TURNS = 40;
 const SUGGESTIONS = [
-  'Ano ang dapat kong i-maintain ngayon?',
-  'May kakaibang tunog kapag umaarangkada, ano kaya ito?',
-  'Paano ko malalaman kung kailangan nang palitan ang brake pads?',
-  'Paano ko mapapatipid ang gas ng motor ko?',
+  'What maintenance should I do now?',
+  'I hear a strange noise when accelerating. What could it be?',
+  'How do I know if my brake pads need replacing?',
+  'How can I improve my fuel economy?',
 ];
 
 type Message = ChatTurn & { previewUrl?: string; error?: boolean };
@@ -36,8 +36,8 @@ function buildContext(motorcycle: Motorcycle, items: MaintenanceItem[], logs: Ma
   const recent = logs.slice(0, 8).map(l => `- ${l.dateDone}: ${l.itemName} at ${l.odoDone} km, ₱${l.cost}${l.notes ? ` (${l.notes})` : ''}`).join('\n') || '- (none)';
   const fuel = fuelSummary(fuelLogs);
 
-  return `You are "AI Mekaniko", a friendly, practical motorcycle mechanic inside the MotoLog app, helping a rider in the Philippines.
-Reply in the language the rider uses (Tagalog, English or Taglish). Keep answers short and concrete: likely causes first, then what to check, then what to do.
+  return `You are "AI Mechanic", a friendly, practical motorcycle mechanic inside the MotoLog app, helping a rider in the Philippines.
+Reply in English by default. If the rider writes in Tagalog or Taglish, reply in the same language. Keep answers short and concrete: likely causes first, then what to check, then what to do.
 Use Philippine context: local shops ("casa", talyer), common local brands, prices in pesos.
 
 SAFETY: For brakes, steering, tires, fuel leaks, electrical burning smells, or anything affecting control of the bike, tell the rider to stop riding and have a mechanic check it. Never claim certainty from a photo; say what you can and cannot see. You are not a substitute for an in-person inspection.
@@ -53,7 +53,7 @@ ${schedule}
 Recent service history:
 ${recent}
 
-When relevant, refer to this schedule and history (e.g. "due ka na sa oil change"). If the rider asks about something the app can track, suggest logging it in MotoLog.`;
+When relevant, refer to this schedule and history (e.g. "your oil change is due"). If the rider asks about something the app can track, suggest logging it in MotoLog.`;
 }
 
 function renderText(text: string) {
@@ -125,7 +125,7 @@ export default function AiTab({ motorcycle, items, logs, fuelLogs }: {
   if (!isAiConfigured) {
     return (
       <div className="card p-10 text-center text-sm animate-in" style={{ color: 'var(--text-muted)' }}>
-        Available ang AI Mekaniko kapag naka-connect ang app sa Firebase.
+        The AI Mechanic is available when the app is connected to Firebase.
       </div>
     );
   }
@@ -134,7 +134,7 @@ export default function AiTab({ motorcycle, items, logs, fuelLogs }: {
     <div className="space-y-4 animate-in">
       <div className="flex justify-between items-center">
         <h2 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-          <Bot className="w-4 h-4" style={{ color: 'var(--accent)' }} /> AI Mekaniko
+          <Bot className="w-4 h-4" style={{ color: 'var(--accent)' }} /> AI Mechanic
           <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>· {motorcycle.make} {motorcycle.model}</span>
         </h2>
         {messages.length > 0 && (
@@ -149,8 +149,8 @@ export default function AiTab({ motorcycle, items, logs, fuelLogs }: {
            style={{ background: 'var(--warning-bg)', borderColor: 'var(--warning)', color: 'var(--text-secondary)' }}>
         <Info className="w-4 h-4 shrink-0" style={{ color: 'var(--warning)' }} />
         <p>
-          Gabay lang ang sagot ng AI at puwedeng magkamali. Para sa preno, gulong, manibela, o tagas ng gasolina,
-          huwag nang ibiyahe at ipatingin agad sa mekaniko. Huwag mag-send ng personal na impormasyon.
+          AI answers are guidance only and can be wrong. For brakes, tires, steering or fuel leaks,
+          stop riding and have a mechanic check it. Do not send personal information.
         </p>
       </div>
 
@@ -158,7 +158,7 @@ export default function AiTab({ motorcycle, items, logs, fuelLogs }: {
         {messages.length === 0 ? (
           <div className="py-6 text-center space-y-4">
             <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Magtanong tungkol sa motor mo, o mag-send ng litrato ng sira.
+              Ask anything about your motorcycle, or send a photo of a problem.
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               {SUGGESTIONS.map(s => (
@@ -182,7 +182,7 @@ export default function AiTab({ motorcycle, items, logs, fuelLogs }: {
                   <img src={m.previewUrl} alt="Sent photo" className="rounded-lg mb-2 max-h-48 object-cover" />
                 )}
                 {m.role === 'model' && !m.text && busy
-                  ? <span className="flex items-center gap-2" style={{ color: 'var(--text-muted)' }}><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Nag-iisip…</span>
+                  ? <span className="flex items-center gap-2" style={{ color: 'var(--text-muted)' }}><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Thinking…</span>
                   : renderText(m.text)}
               </div>
             </div>
@@ -214,7 +214,7 @@ export default function AiTab({ motorcycle, items, logs, fuelLogs }: {
           )}
           <textarea rows={1} value={input} onChange={e => setInput(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); } }}
-                    placeholder="Itanong ang tungkol sa motor mo…"
+                    placeholder="Ask about your motorcycle…"
                     className="w-full resize-none bg-transparent text-sm px-2 py-2.5 focus:outline-none"
                     style={{ color: 'var(--text-primary)', maxHeight: 120 }} />
         </div>

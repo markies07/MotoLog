@@ -7,7 +7,7 @@ const TABS: { id: TabId; label: string; icon: React.ElementType }[] = [
   { id: 'fuel', label: 'Fuel', icon: Fuel },
   { id: 'expenses', label: 'Expenses', icon: PiggyBank },
   { id: 'papers', label: 'Papers', icon: FileText },
-  { id: 'ai', label: 'AI Mekaniko', icon: Bot },
+  { id: 'ai', label: 'AI Mechanic', icon: Bot },
 ];
 
 type Props = {

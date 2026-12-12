@@ -33,14 +33,14 @@ export default function FuelTab({ fuelLogs, onAdd, onDelete }: {
 
       {summary.averageKmPerLiter === null && fuelLogs.length > 0 && (
         <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-          Mag-log ng dalawang full-tank fill-up para makita ang km/L mo.
+          Log two full-tank fill-ups to see your km/L.
         </p>
       )}
 
       <div className="card p-5">
         {newestFirst.length === 0 ? (
           <div className="py-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-            Wala pang fuel log. I-tap ang <strong>Log Fill-up</strong> pagkatapos magpa-gas.
+            No fuel logs yet. Tap <strong>Log Fill-up</strong> after you refuel.
           </div>
         ) : (
           <ul className="divide-y" style={{ borderColor: 'var(--border)' }}>
