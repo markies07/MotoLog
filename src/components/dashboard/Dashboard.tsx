@@ -26,6 +26,7 @@ import PapersTab from '../papers/PapersTab';
 import AppHeader from './AppHeader';
 import { DbErrorBanner, PapersBanner, ReminderBanner } from './Banners';
 import DashboardSkeleton from './DashboardSkeleton';
+import HistoryPage from './HistoryPage';
 import HistoryTable from './HistoryTable';
 import MaintenanceSchedule from './MaintenanceSchedule';
 import MotorcyclePanel from './MotorcyclePanel';
@@ -48,6 +49,11 @@ export default function Dashboard() {
   const garage = useGarage(user?.uid ?? null);
   const [modal, setModal] = useState<ModalState>(null);
   const [tab, setTab] = useState<TabId>('maintenance');
+  const [showFullHistory, setShowFullHistory] = useState(false);
+  const changeTab = (next: TabId) => {
+    setTab(next);
+    setShowFullHistory(false);
+  };
   const closeModal = () => setModal(null);
 
   const { activeMotorcycle, maintenanceItems, logs, fuelLogs, profile, loading } = garage;
@@ -136,16 +142,25 @@ export default function Dashboard() {
         />
 
         {activeMotorcycle && !loading && (
-          <TopTabs active={tab} onChange={setTab} alerts={{ papers: papersNeedAttention }} />
+          <TopTabs active={tab} onChange={changeTab} alerts={{ papers: papersNeedAttention }} />
         )}
 
         {loading ? (
           <DashboardSkeleton />
         ) : activeMotorcycle ? (
           <>
-            {tab === 'maintenance' && (
+            {tab === 'maintenance' && showFullHistory && (
+              <HistoryPage
+                motorcycle={activeMotorcycle}
+                logs={logs}
+                onBack={() => setShowFullHistory(false)}
+                onDelete={handleDeleteLog}
+                onExport={() => window.print()}
+              />
+            )}
+            {tab === 'maintenance' && !showFullHistory && (
               <>
-                {papersNeedAttention && <PapersBanner onOpen={() => setTab('papers')} />}
+                {papersNeedAttention && <PapersBanner onOpen={() => changeTab('papers')} />}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <MotorcyclePanel
                     motorcycle={activeMotorcycle}
@@ -162,7 +177,15 @@ export default function Dashboard() {
                     onDelete={handleDeleteItem}
                     onLog={openLog}
                   />
-                  <HistoryTable logs={logs} onDelete={handleDeleteLog} onExport={() => window.print()} />
+                  <HistoryTable
+                    logs={logs}
+                    onDelete={handleDeleteLog}
+                    onExport={() => window.print()}
+                    onViewAll={() => {
+                      setShowFullHistory(true);
+                      window.scrollTo({ top: 0 });
+                    }}
+                  />
                 </div>
               </>
             )}
@@ -207,7 +230,7 @@ export default function Dashboard() {
         {modal?.kind === 'addMotorcycle' && (
           <AddMotorcycleModal onClose={closeModal} onSave={async (data, schedule) => {
             await garage.addMotorcycle(data, schedule);
-            setTab('maintenance');
+            changeTab('maintenance');
           }} />
         )}
 
@@ -264,7 +287,7 @@ export default function Dashboard() {
       </div>
 
       {activeMotorcycle && !loading && (
-        <BottomNav active={tab} onChange={setTab} alerts={{ papers: papersNeedAttention }} />
+        <BottomNav active={tab} onChange={changeTab} alerts={{ papers: papersNeedAttention }} />
       )}
 
       {activeMotorcycle && (
