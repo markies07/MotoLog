@@ -1,3 +1,5 @@
+export type BodyType = 'scooter' | 'maxi_scooter' | 'underbone' | 'standard';
+
 export interface Motorcycle {
   id: string;
   name: string;
@@ -7,7 +9,14 @@ export interface Motorcycle {
   currentOdo: number;
   createdAt: number;
   imageUrl?: string;
+  bodyType?: BodyType;
+  color?: string; // hex, used by the 3D model
+  plateNumber?: string;
+  registrationExpiry?: string; // YYYY-MM-DD (LTO OR/CR)
+  insuranceExpiry?: string; // YYYY-MM-DD (CTPL / comprehensive)
 }
+
+export type MotorcycleDetails = Partial<Omit<Motorcycle, 'id' | 'createdAt' | 'currentOdo'>>;
 
 export type MaintenanceCategory = 'engine_oil' | 'gear_oil' | 'spark_plug' | 'air_filter' | 'brake_pads' | 'coolant' | 'tires' | 'other';
 
@@ -36,4 +45,21 @@ export interface MaintenanceLog {
   cost: number;
   notes?: string;
   createdAt: number;
+}
+
+export interface FuelLog {
+  id: string;
+  motorcycleId: string;
+  date: string; // YYYY-MM-DD
+  odo: number;
+  liters: number;
+  pricePerLiter: number;
+  totalCost: number;
+  fullTank: boolean;
+  station?: string;
+  createdAt: number;
+}
+
+export interface UserProfile {
+  licenseExpiry?: string; // YYYY-MM-DD
 }
