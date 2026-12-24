@@ -41,7 +41,7 @@ export default function MotorcyclePanel({ motorcycle, onPhotoSelected, onUpdateO
         </div>
         {view === '3d' ? (
           <div className="w-full h-full" style={{ background: 'radial-gradient(ellipse at 50% 80%, var(--surface) 0%, var(--surface-secondary) 75%)' }}>
-            <Motorcycle3D bodyType={motorcycle.bodyType ?? 'scooter'} color={motorcycle.color ?? DEFAULT_BIKE_COLOR} />
+            <Motorcycle3D model={motorcycle.model} bodyType={motorcycle.bodyType ?? 'scooter'} color={motorcycle.color ?? DEFAULT_BIKE_COLOR} />
           </div>
         ) : motorcycle.imageUrl ? (
           <>
