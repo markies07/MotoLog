@@ -26,6 +26,7 @@ export const POPULAR_MODELS: ModelPreset[] = [
   { make: 'Honda', model: 'Winner X', bodyType: 'underbone', liquidCooled: true },
   { make: 'Honda', model: 'TMX 125 Alpha', bodyType: 'standard', liquidCooled: false },
   { make: 'Yamaha', model: 'Mio i 125', bodyType: 'scooter', liquidCooled: false },
+  { make: 'Yamaha', model: 'Mio Sporty', bodyType: 'scooter', liquidCooled: false },
   { make: 'Yamaha', model: 'Mio Gravis', bodyType: 'scooter', liquidCooled: false },
   { make: 'Yamaha', model: 'NMAX 155', bodyType: 'maxi_scooter', liquidCooled: true },
   { make: 'Yamaha', model: 'Aerox 155', bodyType: 'maxi_scooter', liquidCooled: true },

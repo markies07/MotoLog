@@ -147,6 +147,24 @@ export function useGarage(userId: string | null) {
     setFuelLogs([]);
   };
 
+  const deleteMotorcycle = async (motorcycleId: string) => {
+    await db.deleteMotorcycle(motorcycleId);
+    // What only this device keeps about it: AI chat and today's checklist
+    Object.keys(localStorage).filter(key => key.includes(motorcycleId)).forEach(key => localStorage.removeItem(key));
+    const remaining = motorcycles.filter(m => m.id !== motorcycleId);
+    setMotorcycles(remaining);
+    if (activeMotorcycle?.id !== motorcycleId) return;
+    if (remaining.length > 0) {
+      // It is gone by now, so trouble with loading the next one is not a failed delete
+      await selectMotorcycle(remaining[0]).catch(err => console.error('Error loading motorcycle:', err));
+    } else {
+      setActiveMotorcycle(null);
+      setMaintenanceItems([]);
+      setLogs([]);
+      setFuelLogs([]);
+    }
+  };
+
   const logMaintenance = async (item: MaintenanceItem, entry: LogEntry, forceAlign: boolean) => {
     if (!activeMotorcycle) return;
     const result = await db.logMaintenance({
@@ -218,6 +236,7 @@ export function useGarage(userId: string | null) {
     updateMotorcycleImage,
     updateMotorcycleDetails,
     addMotorcycle,
+    deleteMotorcycle,
     logMaintenance,
     addMaintenanceItem,
     updateMaintenanceItem,

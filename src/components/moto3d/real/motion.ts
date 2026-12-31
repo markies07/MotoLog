@@ -17,7 +17,7 @@ function rig(model: THREE.Object3D, { frontAxle, rearAxle, tyre, steering, engin
     pivot.quaternion.copy(turn);
     parent.add(pivot);
     pivot.updateWorldMatrix(true, false);
-    for (const name of parts) pivot.attach(model.getObjectByName(name)!);
+    for (const part of parts.map(name => model.getObjectByName(name))) if (part) pivot.attach(part);
     return pivot;
   };
   const still = new THREE.Quaternion();

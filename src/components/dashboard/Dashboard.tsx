@@ -7,13 +7,14 @@ import { useGarage } from '@/hooks/useGarage';
 import { readImageAsDataUrl } from '@/lib/image';
 import { sendDailyReminder } from '@/lib/notifications';
 import { expiryStatus } from '@/lib/papers';
-import { MaintenanceItem } from '@/types';
+import { MaintenanceItem, Motorcycle } from '@/types';
 import AiTab from '../ai/AiTab';
 import ExpensesTab from '../expenses/ExpensesTab';
 import FuelTab from '../fuel/FuelTab';
 import LoginScreen from '../LoginScreen';
 import MotorcycleLogo from '../MotorcycleLogo';
 import AddMotorcycleModal from '../modals/AddMotorcycleModal';
+import DeleteMotorcycleModal from '../modals/DeleteMotorcycleModal';
 import EditItemModal from '../modals/EditItemModal';
 import FuelModal from '../modals/FuelModal';
 import LogMaintenanceModal from '../modals/LogMaintenanceModal';
@@ -36,6 +37,7 @@ type ModalState =
   | { kind: 'odometer' }
   | { kind: 'log'; item: MaintenanceItem }
   | { kind: 'addMotorcycle' }
+  | { kind: 'deleteMotorcycle'; motorcycle: Motorcycle }
   | { kind: 'vehicleInfo' }
   | { kind: 'settings' }
   | { kind: 'editItem'; item: MaintenanceItem }
@@ -135,6 +137,7 @@ export default function Dashboard() {
           activeMotorcycle={activeMotorcycle}
           onSelectMotorcycle={garage.selectMotorcycle}
           onAddMotorcycle={() => setModal({ kind: 'addMotorcycle' })}
+          onDeleteMotorcycle={motorcycle => setModal({ kind: 'deleteMotorcycle', motorcycle })}
           onSignOut={signOut}
           onRemindersEnabled={() => {
             if (activeMotorcycle) sendDailyReminder(activeMotorcycle, maintenanceItems, profile);
@@ -232,6 +235,14 @@ export default function Dashboard() {
             await garage.addMotorcycle(data, schedule);
             changeTab('maintenance');
           }} />
+        )}
+
+        {modal?.kind === 'deleteMotorcycle' && (
+          <DeleteMotorcycleModal
+            motorcycle={modal.motorcycle}
+            onClose={closeModal}
+            onDelete={() => garage.deleteMotorcycle(modal.motorcycle.id)}
+          />
         )}
 
         {activeMotorcycle && modal?.kind === 'odometer' && (

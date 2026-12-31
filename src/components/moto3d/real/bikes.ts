@@ -1,7 +1,7 @@
 import type { Mat } from './materials';
 
 /** How one material differs from the standard look. */
-export interface Finish { color?: number; roughness?: number; metalness?: number; clearcoat?: number }
+export interface Finish { color?: number; roughness?: number; metalness?: number; clearcoat?: number; visible?: boolean }
 type Finishes = Partial<Record<Mat, Finish>>;
 
 export interface BikeColor {
@@ -39,6 +39,8 @@ export interface RealBike {
 
 const MATTE: Finish = { roughness: 0.5, metalness: 0.3, clearcoat: 0.12 };
 const RED_STITCHING: Finishes = { stitch: { color: 0xa8323a } };
+/** Mio Sporty: the glossy colours have big graphics on a black tail, the matte ones a plain tail with a small badge. */
+const plainTail = (color: number): Finishes => ({ paint: MATTE, accent: { ...MATTE, color }, badge: { visible: false }, gold: { visible: false }, bracket: { visible: true } });
 const BRONZE_BRACKET: Finishes = { bracket: { color: 0xc4a26c, metalness: 0.4 } };
 
 /** Motorcycles with a true-to-life model; every other one is drawn as a cartoon. */
@@ -73,6 +75,24 @@ export const REAL_BIKES: RealBike[] = [
       { hex: '#5a4433', name: 'Quartz Brown Metallic', finish: { ...RED_STITCHING, ...BRONZE_BRACKET, badge: { color: 0xd9b13b } } },
       // The first version, 2022
       { hex: '#a5101b', name: 'Matte Solar Red Metallic', finish: { badge: { color: 0xc99a4b }, wheel: { color: 0x5d4632, metalness: 0.55 }, fork: { color: 0xa9adb1, metalness: 0.6, roughness: 0.4 } } },
+    ],
+  },
+  {
+    id: 'miosporty',
+    // The Mio Sporty was also sold as the Soulty and, before that, as the Mio Amore; other Mios look different
+    match: /\bmio.*(sporty|soulty|amore)/i,
+    chassis: {
+      frontAxle: [0.62, 0.238], rearAxle: [-0.62, 0.246], tyre: 0.242,
+      steering: { at: 0.706, axis: [-0.4695, 0.8829] }, engineMount: -0.15,
+      shock: { bottom: [-0.572, 0.346], top: [-0.528, 0.58] },
+    },
+    finish: { accent: { color: 0x121316, roughness: 0.25, metalness: 0.1 }, gold: { color: 0xe3b81c, metalness: 0.1 }, bracket: { visible: false }, badge: { color: 0xf1f3f5, metalness: 0.1, roughness: 0.45 } },
+    // Yamaha Motor Philippines, 2026
+    colors: [
+      { hex: '#c20068', name: 'Magenta' },
+      { hex: '#3d383f', name: 'Matt Black', finish: plainTail(0x3d383f) },
+      { hex: '#0a84b4', name: 'Cyan Metallic' },
+      { hex: '#25437f', name: 'Matte Blue', finish: plainTail(0x25437f) },
     ],
   },
 ];

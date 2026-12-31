@@ -19,6 +19,8 @@ export interface DbService {
   updateMotorcycleOdo(motorcycleId: string, currentOdo: number): Promise<void>;
   updateMotorcycleImage(motorcycleId: string, imageUrl: string): Promise<void>;
   updateMotorcycle(motorcycleId: string, details: MotorcycleDetails): Promise<void>;
+  /** Deletes the motorcycle with its schedule, service history and fuel logs. */
+  deleteMotorcycle(motorcycleId: string): Promise<void>;
   getFuelLogs(motorcycleId: string): Promise<FuelLog[]>;
   addFuelLog(data: NewFuelLog): Promise<FuelLog>;
   deleteFuelLog(logId: string): Promise<void>;
@@ -65,13 +67,11 @@ class LocalStorageDbService implements DbService {
   }
 
   async getMotorcycles(userId: string): Promise<Motorcycle[]> {
-    let list = this.getLocalStorageItem<Motorcycle[]>(LOCAL_STORAGE_KEYS.MOTORCYCLES, []);
-    if (list.length === 0) {
-      // Auto-populate demo data if empty
-      await this.initializeDemoData(userId);
-      list = this.getLocalStorageItem<Motorcycle[]>(LOCAL_STORAGE_KEYS.MOTORCYCLES, []);
-    }
-    return list;
+    const list = this.getLocalStorageItem<Motorcycle[] | null>(LOCAL_STORAGE_KEYS.MOTORCYCLES, null);
+    if (list) return list;
+    // Auto-populate demo data on the first visit, but not after the last motorcycle was deleted
+    await this.initializeDemoData(userId);
+    return this.getLocalStorageItem<Motorcycle[]>(LOCAL_STORAGE_KEYS.MOTORCYCLES, []);
   }
 
   async createMotorcycle(userId: string, data: Omit<Motorcycle, 'id' | 'createdAt'>): Promise<Motorcycle> {
@@ -111,6 +111,15 @@ class LocalStorageDbService implements DbService {
       list[idx] = { ...list[idx], ...details };
       this.setLocalStorageItem(LOCAL_STORAGE_KEYS.MOTORCYCLES, list);
     }
+  }
+
+  async deleteMotorcycle(motorcycleId: string): Promise<void> {
+    for (const key of [LOCAL_STORAGE_KEYS.ITEMS, LOCAL_STORAGE_KEYS.LOGS, LOCAL_STORAGE_KEYS.FUEL]) {
+      const records = this.getLocalStorageItem<{ motorcycleId: string }[]>(key, []);
+      this.setLocalStorageItem(key, records.filter(r => r.motorcycleId !== motorcycleId));
+    }
+    const list = this.getLocalStorageItem<Motorcycle[]>(LOCAL_STORAGE_KEYS.MOTORCYCLES, []);
+    this.setLocalStorageItem(LOCAL_STORAGE_KEYS.MOTORCYCLES, list.filter(m => m.id !== motorcycleId));
   }
 
   async getFuelLogs(motorcycleId: string): Promise<FuelLog[]> {
@@ -506,6 +515,22 @@ class FirebaseDbService implements DbService {
     const db = await this.getFirestore();
     const { doc, updateDoc } = await import('firebase/firestore');
     await updateDoc(doc(db, 'motorcycles', motorcycleId), removeUndefinedFields(details));
+  }
+
+  async deleteMotorcycle(motorcycleId: string): Promise<void> {
+    const db = await this.getFirestore();
+    const { collection, doc, getDocsFromServer, query, where, writeBatch } = await import('firebase/firestore');
+    // Straight from the server: the offline cache may not know every record, and the rest would be left behind
+    const records = (await Promise.all(['maintenance_items', 'maintenance_logs', 'fuel_logs'].map(name =>
+      getDocsFromServer(query(collection(db, name), where('motorcycleId', '==', motorcycleId))),
+    ))).flatMap(snap => snap.docs.map(d => d.ref));
+    // The motorcycle goes last: the security rules look up the owner of its records there. A batch holds 500 writes at most.
+    const refs = [...records, doc(db, 'motorcycles', motorcycleId)];
+    for (let i = 0; i < refs.length; i += 400) {
+      const batch = writeBatch(db);
+      refs.slice(i, i + 400).forEach(ref => batch.delete(ref));
+      await batch.commit();
+    }
   }
 
   async getFuelLogs(motorcycleId: string): Promise<FuelLog[]> {

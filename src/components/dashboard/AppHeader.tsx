@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, Check, ChevronDown, LogOut, Monitor, Moon, Plus, Sun, User } from 'lucide-react';
+import { Bell, BellOff, Check, ChevronDown, LogOut, Monitor, Moon, Plus, Sun, Trash2, User } from 'lucide-react';
 import { AppUser } from '@/hooks/useAuth';
 import { useTheme } from '@/hooks/useTheme';
 import { notificationsSupported, remindersEnabled, setRemindersEnabled } from '@/lib/notifications';
@@ -13,12 +13,13 @@ const THEME_OPTIONS: { value: ThemePreference; label: string; icon: React.Elemen
   { value: 'system', label: 'Auto', icon: Monitor },
 ];
 
-export default function AppHeader({ user, motorcycles, activeMotorcycle, onSelectMotorcycle, onAddMotorcycle, onSignOut, onRemindersEnabled }: {
+export default function AppHeader({ user, motorcycles, activeMotorcycle, onSelectMotorcycle, onAddMotorcycle, onDeleteMotorcycle, onSignOut, onRemindersEnabled }: {
   user: AppUser;
   motorcycles: Motorcycle[];
   activeMotorcycle: Motorcycle | null;
   onSelectMotorcycle: (motorcycle: Motorcycle) => void;
   onAddMotorcycle: () => void;
+  onDeleteMotorcycle: (motorcycle: Motorcycle) => void;
   onSignOut: () => void;
   onRemindersEnabled: () => void;
 }) {
@@ -88,16 +89,25 @@ export default function AppHeader({ user, motorcycles, activeMotorcycle, onSelec
               {motorcycles.map(m => {
                 const isActive = activeMotorcycle?.id === m.id;
                 return (
-                  <button
-                    key={m.id}
-                    onClick={() => { onSelectMotorcycle(m); setMenuOpen(false); }}
-                    className={`w-full text-left px-4 py-2 text-xs flex items-center justify-between transition-colors hover:bg-[var(--hover)] cursor-pointer ${
-                      isActive ? 'font-bold text-[var(--accent)] bg-[var(--accent-light)]' : 'text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <span className="truncate">{m.name}</span>
-                    {isActive && <Check className="w-3.5 h-3.5 text-[var(--accent)] shrink-0 ml-2" />}
-                  </button>
+                  <div key={m.id} className={`flex items-stretch text-xs transition-colors hover:bg-[var(--hover)] ${
+                    isActive ? 'font-bold text-[var(--accent)] bg-[var(--accent-light)]' : 'text-[var(--text-primary)]'
+                  }`}>
+                    <button
+                      onClick={() => { onSelectMotorcycle(m); setMenuOpen(false); }}
+                      className="flex-1 min-w-0 text-left pl-4 py-2 flex items-center justify-between cursor-pointer"
+                    >
+                      <span className="truncate">{m.name}</span>
+                      {isActive && <Check className="w-3.5 h-3.5 shrink-0 ml-2" />}
+                    </button>
+                    <button
+                      onClick={() => { onDeleteMotorcycle(m); setMenuOpen(false); }}
+                      aria-label={`Delete ${m.name}`}
+                      title="Delete motorcycle"
+                      className="w-11 min-h-10 shrink-0 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 );
               })}
               <button
