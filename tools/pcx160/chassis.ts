@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
-import { Kit, around, bolt, box, decal, lathe, lean, loft, plate, rod, rounded, spring, stroke, tube, type V3 } from './parts';
-import { panel, type Cage } from './subd';
+import { Kit, around, bolt, box, decal, lathe, lean, loft, plate, rod, rounded, spring, stroke, tube, type V3 } from '../moto3d/parts';
+import { panel, type Cage } from '../moto3d/subd';
 
 /** Heat guard of the silencer, with the bracket that carries it. */
 const GUARD: Cage = {
@@ -232,6 +232,11 @@ export function underside(kit: Kit) {
   kit.both('seam', hole);
   // Belly pan
   kit.add('plastic', loft([-195, -60, 120, 300, 352].map((x, i): V3[] => { const y = [152, 146, 143, 141, 143][i], w = [182, 178, 176, 178, 120][i]; return [[x, y, -w], [x, y, w], [x, y + 40, w - 6], [x, y + 40, 6 - w]]; })));
+  stands(kit);
+}
+
+/** Both stands, folded up. */
+export function stands(kit: Kit) {
   // Centre stand folded back under the engine: two legs, cross tube, feet and the pedal on the left
   for (const z of [1, -1]) kit.add('satin', tube([[-330, 160, z * 86], [-430, 146, z * 96], [-520, 128, z * 112]], [13, 12, 11], { sides: 12 }), box([52, 14, 34], [-535, 118, z * 116], [0, 0, -14], 4));
   kit.add('satin', rod([-335, 160, -120], [-335, 160, 120], 12, 12, 14), rod([-430, 146, -96], [-430, 146, 96], 9, 9, 12));

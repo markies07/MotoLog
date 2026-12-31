@@ -1,5 +1,5 @@
-import { Kit, bolt, box, loft, type V3 } from './parts';
-import { Builder, ribbon, type Cage } from './subd';
+import { Kit, bolt, box, loft, type V3 } from '../moto3d/parts';
+import { Builder, ribbon, type Cage } from '../moto3d/subd';
 import * as THREE from 'three';
 
 /** Clear front lens, right half: fills the opening between the cowl and the centre panel. */
@@ -53,7 +53,7 @@ const GUIDE: Cage = {
 };
 
 /** Mirror bowl of one LED unit, made of small dished cells. The rim runs top outer, top inner, bottom inner, bottom outer. */
-function bowl([a, b, c, d]: V3[], depth: number, columns: number, rows: number, ahead = 1) {
+export function bowl([a, b, c, d]: V3[], depth: number, columns: number, rows: number, ahead = 1) {
   const out = new Builder();
   const at = (u: number, v: number) => {
     const sink = depth * (1 - (2 * u - 1) ** 4) * (1 - (2 * v - 1) ** 4);

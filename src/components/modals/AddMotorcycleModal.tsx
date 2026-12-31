@@ -6,7 +6,7 @@ import { initialScheduleFor, POPULAR_MODELS, presetKey, ScheduleTemplate, sugges
 import { BodyType } from '@/types';
 import Modal, { ModalActions } from '../ui/Modal';
 import { Field, inputCls } from '../ui/Field';
-import MotorcycleLookFields, { BIKE_COLORS } from './MotorcycleLookFields';
+import MotorcycleLookFields, { BIKE_COLORS, colorAfterModelChange } from './MotorcycleLookFields';
 
 const OTHER = 'other';
 
@@ -29,12 +29,17 @@ export default function AddMotorcycleModal({ onClose, onSave }: {
   const schedule = suggestedSchedule(bodyType, liquidCooled);
   const odoValue = parseInt(odo, 10) || 0;
 
+  const changeModel = (value: string) => {
+    setModel(value);
+    setColor(colorAfterModelChange(color, model, value));
+  };
+
   const choosePreset = (id: string) => {
     setPresetId(id);
     const preset = POPULAR_MODELS.find(p => presetKey(p) === id);
     if (!preset) return;
     setMake(preset.make);
-    setModel(preset.model);
+    changeModel(preset.model);
     setBodyType(preset.bodyType);
     setLiquidCooled(preset.liquidCooled);
     if (!name) setName(`My ${preset.model}`);
@@ -89,7 +94,7 @@ export default function AddMotorcycleModal({ onClose, onSave }: {
               </Field>
               <Field label="Model">
                 <input type="text" required className={inputCls} placeholder="e.g. Click 125"
-                       value={model} onChange={e => setModel(e.target.value)} />
+                       value={model} onChange={e => changeModel(e.target.value)} />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -103,7 +108,7 @@ export default function AddMotorcycleModal({ onClose, onSave }: {
               </Field>
             </div>
 
-            <MotorcycleLookFields bodyType={bodyType} color={color} onBodyTypeChange={setBodyType} onColorChange={setColor} />
+            <MotorcycleLookFields model={model} bodyType={bodyType} color={color} onBodyTypeChange={setBodyType} onColorChange={setColor} />
 
             {presetId === OTHER && (
               <label className="flex items-center gap-2.5 text-xs cursor-pointer" style={{ color: 'var(--text-primary)' }}>

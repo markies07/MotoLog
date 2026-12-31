@@ -1,12 +1,15 @@
-import { Kit } from './parts';
-import { panel, type Cage, type PanelOptions } from './subd';
-import type { Mat } from '../../src/components/moto3d/pcx160/materials';
+import { Kit } from '../moto3d/parts';
+import { panel, type Cage, type PanelOptions } from '../moto3d/subd';
+import type { Mat } from '../../src/components/moto3d/real/materials';
 import * as body from './bodywork';
 import { headlight, tailLight } from './lights';
 import { frontCaliper, frontWheel, rearCaliper, rearWheel } from './wheels';
 import { engine, exhaust, filler, footboard, forkLegs, forkTubes, hugger, plaque, plateHolder, reservoirs, shocks, steps, underside } from './chassis';
 import { bars, dash, mirrors, panelDetails } from './cockpit';
 import { badges, engineBadges } from './badges';
+
+/** Where the wheels turn, seen from the side. */
+export const AXLE = { frontWheel: [657.5, 250], rearWheel: [-657.5, 250] };
 
 /** The whole scooter, split into the groups that move on their own in the app. */
 export function assemble() {

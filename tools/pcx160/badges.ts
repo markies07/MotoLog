@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
-import { Kit, decal, plate, stroke, type Frame, type V3 } from './parts';
+import { Kit, decal, plate, stroke, type Frame, type V3 } from '../moto3d/parts';
 
-type Outline = [number, number][];
+export type Outline = [number, number][];
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Outline => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
@@ -22,7 +22,7 @@ const LETTERS: Record<string, [Outline[], number]> = {
 };
 
 /** A word set to an exact width and height, centred on the origin. */
-function word(text: string, width: number, height: number): Outline[] {
+export function word(text: string, width: number, height: number): Outline[] {
   const gap = 1.3, total = [...text].reduce((w, c) => w + LETTERS[c][1] + gap, -gap), kx = width / total, ky = height / 10;
   let x = -total / 2;
   return [...text].flatMap(c => {

@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import type { BikeColor, RealBike } from './bikes';
 
 export type Mat =
   | 'paint' | 'plastic' | 'satin' | 'gloss' | 'rubber' | 'chrome' | 'alloy' | 'steel' | 'cast' | 'wheel' | 'guard' | 'void' | 'silver' | 'lcd' | 'ink' | 'arrow'
   | 'seat' | 'seatRib' | 'seam' | 'gap' | 'badge'
   | 'screen' | 'screenBand' | 'lens' | 'bezel' | 'reflector' | 'headlamp' | 'drl' | 'signal'
-  | 'guide' | 'tailCore' | 'tail' | 'brake' | 'redLens' | 'smoke' | 'amber' | 'mirror' | 'meter' | 'white' | 'blue' | 'gold';
+  | 'guide' | 'tailCore' | 'tail' | 'brake' | 'redLens' | 'smoke' | 'amber' | 'mirror' | 'meter' | 'white' | 'blue' | 'gold'
+  | 'trim' | 'accent' | 'fork' | 'bracket' | 'stitch' | 'clear' | 'tft';
 
 export type Materials = Record<Mat, THREE.Material>;
 
@@ -29,7 +31,19 @@ function line(color: THREE.ColorRepresentation) {
   return material;
 }
 
-export function createMaterials(color: THREE.ColorRepresentation): Materials {
+/** The standard look, changed to suit the bike and the colour it is painted in. */
+export function createMaterials(color: string, bike: RealBike): Materials {
+  const materials = standard(color);
+  const own: BikeColor | undefined = bike.colors.find(c => c.hex === color.toLowerCase());
+  for (const finishes of [bike.finish, own?.finish]) for (const [name, { color: tint, ...rest }] of Object.entries(finishes ?? {})) {
+    const material = materials[name as Mat] as THREE.MeshPhysicalMaterial;
+    Object.assign(material, rest);
+    if (tint !== undefined) material.color.set(tint);
+  }
+  return materials;
+}
+
+function standard(color: string): Materials {
   return {
     paint: new THREE.MeshPhysicalMaterial({ color, metalness: 0.2, roughness: 0.44, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide }),
     plastic: std(0x242527, 0.55, 0, { side: THREE.DoubleSide }),
@@ -73,5 +87,13 @@ export function createMaterials(color: THREE.ColorRepresentation): Materials {
     white: std(0xeef0f2, 0.5, 0, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }),
     blue: std(0x1f6fd1, 0.4, 0),
     gold: std(0xb98b4a, 0.35, 0.8),
+    // Coarse dark plastic, a little lighter than the rest
+    trim: std(0x303236, 0.5, 0.1, { side: THREE.DoubleSide }),
+    accent: std(0xb9bcc1, 0.42, 0.45, { side: THREE.DoubleSide }),
+    fork: std(0x242528, 0.34, 0.25),
+    bracket: std(0xb4b9bc, 0.42, 0.5, { side: THREE.DoubleSide }),
+    stitch: line(0x8c9096),
+    clear: new THREE.MeshPhysicalMaterial({ color: 0xc9d2da, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }),
+    tft: std(0xe9ead8, 0.3, 0, { emissive: 0xe9ead8, emissiveIntensity: 0.35 }),
   };
 }

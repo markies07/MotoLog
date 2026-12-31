@@ -2,17 +2,18 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { BodyType } from '@/types';
+import { realBike } from './real/bikes';
 
 export const DEFAULT_BIKE_COLOR = '#2563eb';
 
 /**
- * Drag-to-rotate 3D motorcycle: a true-to-life model for the Honda PCX, a cartoon by body type for any other bike.
+ * Drag-to-rotate 3D motorcycle: a true-to-life model for the bikes in real/bikes.ts, a cartoon by body type for any other.
  * three.js is loaded on demand so it never delays the dashboard.
  */
 export default function Motorcycle3D({ model, bodyType, color }: { model: string; bodyType: BodyType; color: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'rideable' | 'failed'>('loading');
-  const isPcx = /pcx/i.test(model);
+  const bike = realBike(model);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -34,12 +35,12 @@ export default function Motorcycle3D({ model, bodyType, color }: { model: string
       const scene = new THREE.Scene();
       const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       // Without a connection the file may be missing: the cartoon is better than nothing
-      const pcx = isPcx
-        ? await import('./pcx160/model').then(m => m.loadPcx160(renderer, { color, still: calm, signal: gone.signal })).catch(() => null)
+      const real = bike
+        ? await import('./real/model').then(m => m.loadBike(renderer, bike, { color, still: calm, signal: gone.signal })).catch(() => null)
         : null;
-      if (pcx) {
-        undo.push(pcx.dispose);
-        scene.add(pcx.object);
+      if (real) {
+        undo.push(real.dispose);
+        scene.add(real.object);
       } else {
         const { buildMotorcycle, contactShadow } = await import('./buildMotorcycle');
         scene.add(new THREE.HemisphereLight('#ffffff', '#9aa3b5', 1.6));
@@ -79,7 +80,7 @@ export default function Motorcycle3D({ model, bodyType, color }: { model: string
         renderer.setSize(w, h);
         camera.aspect = w / h;
         // Keep the whole bike in frame on narrow cards
-        const distance = pcx ? Math.max(3.3, 5.1 / camera.aspect) : camera.aspect < 1.4 ? 4.6 : 4.1;
+        const distance = real ? Math.max(3.3, 5.1 / camera.aspect) : camera.aspect < 1.4 ? 4.6 : 4.1;
         camera.position.sub(controls.target).setLength(distance).add(controls.target);
         camera.updateProjectionMatrix();
       };
@@ -88,13 +89,13 @@ export default function Motorcycle3D({ model, bodyType, color }: { model: string
       resizeObserver.observe(container);
       resize();
 
-      if (pcx && !calm) {
+      if (real && !calm) {
         // A tap sends it off for a ride; a drag only turns it
         let from = [0, 0];
         canvas.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY]; });
         canvas.addEventListener('click', e => {
           if (Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 6) return;
-          pcx.motion.ride();
+          real.motion.ride();
           setStatus('ready');
         });
       }
@@ -109,12 +110,12 @@ export default function Motorcycle3D({ model, bodyType, color }: { model: string
         const seconds = (now - last) / 1000;
         last = now;
         if (!visible || document.hidden) return;
-        pcx?.motion.update(seconds);
-        controls.autoRotate = !calm && (!pcx || pcx.motion.settled);
+        real?.motion.update(seconds);
+        controls.autoRotate = !calm && (!real || real.motion.settled);
         controls.update(seconds);
         renderer.render(scene, camera);
       });
-      setStatus(pcx && !calm ? 'rideable' : 'ready');
+      setStatus(real && !calm ? 'rideable' : 'ready');
     })().catch(() => { if (!gone.signal.aborted) setStatus('failed'); });
 
     return () => {
@@ -122,7 +123,7 @@ export default function Motorcycle3D({ model, bodyType, color }: { model: string
       undo.reverse().forEach(f => f());
       undo.length = 0;
     };
-  }, [isPcx, bodyType, color]);
+  }, [bike, bodyType, color]);
 
   if (status === 'failed') {
     return (
@@ -134,7 +135,7 @@ export default function Motorcycle3D({ model, bodyType, color }: { model: string
   return (
     <div className="relative w-full h-full">
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" aria-label="3D model of your motorcycle" role="img" />
-      {(status === 'rideable' || (status === 'loading' && isPcx)) && (
+      {(status === 'rideable' || (status === 'loading' && bike)) && (
         <p className={`absolute inset-x-0 bottom-2 text-center text-[11px] pointer-events-none ${status === 'loading' ? 'animate-pulse' : ''}`}
            style={{ color: 'var(--text-muted)' }}>
           {status === 'loading' ? 'Loading 3D model…' : 'Drag to turn · Tap to ride'}

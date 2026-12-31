@@ -1,4 +1,4 @@
-import type { Cage } from './subd';
+import type { Cage } from '../moto3d/subd';
 
 /** Upper front cowl running back through the "arm" into the centre tunnel: one flowing painted panel per side. */
 export const COWL: Cage = {

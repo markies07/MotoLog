@@ -1,9 +1,9 @@
-// Builds public/models/pcx160.glb, the Honda PCX160 shown on the dashboard card.
+// Builds public/models/<bike>.glb, one of the true-to-life motorcycles shown on the dashboard card.
 //
-//   node tools/pcx160/build.mjs            the real thing, about half a minute
-//   node tools/pcx160/build.mjs --draft    grainy light, for trying out changes to the shape
+//   node tools/moto3d/build.mjs adv160            the real thing, about half a minute
+//   node tools/moto3d/build.mjs adv160 --draft    grainy light, for trying out changes to the shape
 //
-// It runs the TypeScript model in this folder, works out how much light reaches every point
+// It runs the TypeScript model in tools/<bike>, works out how much light reaches every point
 // (baked ambient occlusion), drops the triangles nobody would miss and writes one compact GLB.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,18 +16,20 @@ import { buildTree } from './light.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '../..');
-const cache = path.join(root, 'node_modules/.cache/pcx160');
-const target = path.join(root, 'public/models/pcx160.glb');
+const tools = path.join(root, 'tools'), bike = process.argv[2];
+const bikes = fs.readdirSync(tools).filter(name => fs.existsSync(path.join(tools, name, 'assemble.ts')));
+if (!bikes.includes(bike)) { console.error(`Which bike? One of: ${bikes.join(', ')}`); process.exit(1); }
+const cache = path.join(root, 'node_modules/.cache/moto3d', bike);
+const target = path.join(root, `public/models/${bike}.glb`);
 
 /** Lines and lettering that lie on a surface: they throw no shadow. */
-const FLAT = new Set(['seam', 'gap', 'ink', 'badge', 'white', 'blue', 'amber', 'arrow', 'tailCore', 'headlamp', 'lens']);
+const FLAT = new Set(['seam', 'gap', 'ink', 'badge', 'white', 'blue', 'amber', 'arrow', 'tailCore', 'headlamp', 'lens', 'stitch', 'clear']);
 /** Drawn from both sides, so the inside needs its own shading. */
-const BOTH_SIDES = new Set(['paint', 'plastic', 'seat', 'seatRib', 'silver', 'alloy', 'guard', 'screen', 'screenBand', 'bezel', 'steel', 'cast', 'wheel']);
+const BOTH_SIDES = new Set(['paint', 'plastic', 'seat', 'seatRib', 'silver', 'alloy', 'guard', 'screen', 'screenBand', 'bezel', 'steel', 'cast', 'wheel', 'trim', 'accent', 'clear']);
 /** Shiny enough for coarse normals to show. */
-const GLOSSY = new Set(['paint', 'screen', 'screenBand', 'lens', 'mirror', 'chrome', 'guide', 'drl', 'signal', 'tail', 'brake', 'redLens', 'reflector']);
+const GLOSSY = new Set(['paint', 'screen', 'screenBand', 'lens', 'mirror', 'chrome', 'guide', 'drl', 'signal', 'tail', 'brake', 'redLens', 'reflector', 'clear']);
 /** How the materials look in an ordinary GLB viewer; the app replaces them: [red, green, blue, metalness, roughness]. */
-const LOOK = { paint: [0.27, 0.32, 0.34, 0.3, 0.35], seat: [0.035, 0.038, 0.043, 0, 0.8], chrome: [0.7, 0.72, 0.74, 1, 0.15], alloy: [0.56, 0.59, 0.61, 0.6, 0.4], steel: [0.54, 0.56, 0.58, 0.8, 0.35], silver: [0.45, 0.48, 0.5, 0.55, 0.42], badge: [0.7, 0.72, 0.74, 0.9, 0.2], white: [0.85, 0.86, 0.88, 0, 0.5], ink: [0.8, 0.83, 0.68, 0, 0.5], lcd: [0.01, 0.02, 0.15, 0, 0.3], drl: [0.7, 0.75, 0.8, 0, 0.3], guide: [0.4, 0.44, 0.48, 0, 0.3], signal: [0.3, 0.33, 0.36, 0.4, 0.3], reflector: [0.75, 0.8, 0.84, 1, 0.12], headlamp: [1, 1, 1, 0, 0.2], tail: [0.35, 0.003, 0.005, 0, 0.3], tailCore: [1, 0.15, 0.03, 0, 0.4], brake: [0.12, 0.002, 0.003, 0, 0.3], redLens: [0.08, 0.002, 0.003, 0, 0.2], gold: [0.48, 0.26, 0.07, 0.8, 0.35], amber: [0.87, 0.19, 0, 0, 0.25], blue: [0.01, 0.16, 0.63, 0, 0.4], arrow: [0.005, 0.1, 0.03, 0, 0.4], mirror: [0.67, 0.72, 0.78, 1, 0.05] };
-const AXLE = { frontWheel: [657.5, 250], rearWheel: [-657.5, 250] };
+const LOOK = { paint: [0.27, 0.32, 0.34, 0.3, 0.35], seat: [0.035, 0.038, 0.043, 0, 0.8], chrome: [0.7, 0.72, 0.74, 1, 0.15], alloy: [0.56, 0.59, 0.61, 0.6, 0.4], steel: [0.54, 0.56, 0.58, 0.8, 0.35], silver: [0.45, 0.48, 0.5, 0.55, 0.42], badge: [0.7, 0.72, 0.74, 0.9, 0.2], white: [0.85, 0.86, 0.88, 0, 0.5], ink: [0.8, 0.83, 0.68, 0, 0.5], lcd: [0.01, 0.02, 0.15, 0, 0.3], drl: [0.7, 0.75, 0.8, 0, 0.3], guide: [0.4, 0.44, 0.48, 0, 0.3], signal: [0.3, 0.33, 0.36, 0.4, 0.3], reflector: [0.75, 0.8, 0.84, 1, 0.12], headlamp: [1, 1, 1, 0, 0.2], tail: [0.35, 0.003, 0.005, 0, 0.3], tailCore: [1, 0.15, 0.03, 0, 0.4], brake: [0.12, 0.002, 0.003, 0, 0.3], redLens: [0.08, 0.002, 0.003, 0, 0.2], gold: [0.48, 0.26, 0.07, 0.8, 0.35], amber: [0.87, 0.19, 0, 0, 0.25], blue: [0.01, 0.16, 0.63, 0, 0.4], arrow: [0.005, 0.1, 0.03, 0, 0.4], mirror: [0.67, 0.72, 0.78, 1, 0.05], accent: [0.48, 0.5, 0.53, 0.45, 0.42], bracket: [0.56, 0.59, 0.61, 0.6, 0.4], stitch: [0.26, 0.28, 0.3, 0, 0.6], clear: [0.6, 0.65, 0.7, 0, 0.05], tft: [0.8, 0.82, 0.68, 0, 0.3] };
 
 /** Rays per point. */
 const RAYS = process.argv.includes('--draft') ? 60 : 360;
@@ -36,12 +38,15 @@ const log = text => console.log(`${((Date.now() - clock) / 1000).toFixed(1).padS
 
 // ---- 1. The model ------------------------------------------------------------------------------
 
-fs.mkdirSync(cache, { recursive: true });
-for (const file of fs.readdirSync(here).filter(f => f.endsWith('.ts'))) {
-  const { outputText } = ts.transpileModule(fs.readFileSync(path.join(here, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-  fs.writeFileSync(path.join(cache, file.replace(/\.ts$/, '.mjs')), outputText.replace(/from '(\.\/[\w-]+)'/g, "from '$1.mjs'"));
+// All bikes, because they borrow parts from each other
+for (const folder of ['moto3d', ...bikes]) {
+  fs.mkdirSync(path.join(cache, folder), { recursive: true });
+  for (const file of fs.readdirSync(path.join(tools, folder)).filter(f => f.endsWith('.ts'))) {
+    const { outputText } = ts.transpileModule(fs.readFileSync(path.join(tools, folder, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+    fs.writeFileSync(path.join(cache, folder, file.replace(/\.ts$/, '.mjs')), outputText.replace(/from '(\.\.?\/[\w/-]+)'/g, "from '$1.mjs'"));
+  }
 }
-const { assemble } = await import(pathToFileURL(path.join(cache, 'assemble.mjs')));
+const { assemble, AXLE } = await import(pathToFileURL(path.join(cache, bike, 'assemble.mjs')));
 
 /** One mesh per moving group and material, in millimetres, with shared corners joined. */
 const meshes = [];
@@ -200,14 +205,15 @@ const sorted = m => {
 const material = name => {
   let i = materials.findIndex(m => m.name === name);
   if (i >= 0) return i;
+  const alpha = { lens: 0.12, clear: 0.2 }[name];
   const [r, g, b, metallicFactor, roughnessFactor] = LOOK[name] ?? [0.025, 0.026, 0.029, 0, 0.6];
-  i = materials.push({ name, doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [r, g, b, name === 'lens' ? 0.12 : 1], metallicFactor, roughnessFactor }, ...(name === 'lens' && { alphaMode: 'BLEND' }) }) - 1;
+  i = materials.push({ name, doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [r, g, b, alpha ?? 1], metallicFactor, roughnessFactor }, ...(alpha && { alphaMode: 'BLEND' }) }) - 1;
   if (name === 'shadow') materials[i] = { name, alphaMode: 'BLEND', extensions: { KHR_materials_unlit: {} } };
   return i;
 };
 const u8 = x => Math.max(0, Math.min(255, Math.round(x * 255)));
 
-const gltf = { asset: { version: '2.0', generator: 'MotoLog tools/pcx160' }, extensionsUsed: ['KHR_mesh_quantization', 'KHR_materials_unlit', 'EXT_meshopt_compression'], extensionsRequired: ['KHR_mesh_quantization', 'EXT_meshopt_compression'], scene: 0, meshes: [] };
+const gltf = { asset: { version: '2.0', generator: `MotoLog tools/${bike}` }, extensionsUsed: ['KHR_mesh_quantization', 'KHR_materials_unlit', 'EXT_meshopt_compression'], extensionsRequired: ['KHR_mesh_quantization', 'EXT_meshopt_compression'], scene: 0, meshes: [] };
 for (const group of new Set(meshes.map(m => m.group))) {
   const list = meshes.filter(m => m.group === group && m.t.length).map(sorted);
   // Positions are stored in steps of 0.1 mm from the middle of the group
@@ -254,7 +260,7 @@ for (const group of new Set(meshes.map(m => m.group))) {
   gltf.meshes.push({ name: 'shadow', primitives: [{ attributes: { POSITION, COLOR_0 }, indices, material: material('shadow') }] });
   nodes.push({ name: 'shadow', mesh: gltf.meshes.length - 1 });
 }
-Object.assign(gltf, { scenes: [{ name: 'PCX160', nodes: nodes.map((_, i) => i) }], nodes, materials, accessors, bufferViews: views, buffers: [{ byteLength: size }, { byteLength: unpacked, extensions: { EXT_meshopt_compression: { fallback: true } } }] });
+Object.assign(gltf, { scenes: [{ name: bike.toUpperCase(), nodes: nodes.map((_, i) => i) }], nodes, materials, accessors, bufferViews: views, buffers: [{ byteLength: size }, { byteLength: unpacked, extensions: { EXT_meshopt_compression: { fallback: true } } }] });
 
 let json = JSON.stringify(gltf);
 json = Buffer.from(json + ' '.repeat((4 - (Buffer.byteLength(json) % 4)) % 4));

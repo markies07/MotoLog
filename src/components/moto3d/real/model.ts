@@ -1,12 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import type { RealBike } from './bikes';
 import { createMaterials, type Mat } from './materials';
 import { animate } from './motion';
 import { createStudio } from './studio';
-
-/** Built by tools/pcx160/build.mjs. */
-const FILE = '/models/pcx160.glb';
 
 /** Contrast like a photo: deep blacks, and highlights that roll off instead of clipping. */
 const TONES = `
@@ -42,14 +40,14 @@ function bakeInto(material: THREE.Material, painted: boolean) {
   material.customProgramCacheKey = () => `baked${painted}`;
 }
 
-/** The Honda PCX160 (2025), ready to be added to a scene. It brings its own light. */
-export async function loadPcx160(renderer: THREE.WebGLRenderer, { color, still, signal }: { color: THREE.ColorRepresentation; still: boolean; signal?: AbortSignal }) {
-  const response = await fetch(FILE, { signal });
+/** A true-to-life motorcycle, ready to be added to a scene. It brings its own light. The file is built by tools/moto3d/build.mjs. */
+export async function loadBike(renderer: THREE.WebGLRenderer, bike: RealBike, { color, still, signal }: { color: string; still: boolean; signal?: AbortSignal }) {
+  const response = await fetch(`/models/${bike.id}.glb`, { signal });
   if (!response.ok) throw new Error(`Could not load the 3D model (${response.status})`);
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await response.arrayBuffer(), '');
 
   const studio = createStudio(renderer);
-  const materials = createMaterials(color);
+  const materials = createMaterials(color, bike);
   for (const material of Object.values(materials)) {
     if (!(material instanceof THREE.MeshStandardMaterial)) continue;
     material.envMap = studio.texture;
@@ -64,12 +62,11 @@ export async function loadPcx160(renderer: THREE.WebGLRenderer, { color, still, 
     own.dispose();
     geometries.push(node.geometry);
   });
-  // Only some versions have the gold shock reservoirs
-  scene.getObjectByName('reservoirs')!.visible = false;
+  for (const name of bike.hidden ?? []) scene.getObjectByName(name)!.visible = false;
 
   return {
     object: scene,
-    motion: animate(scene, materials, still),
+    motion: animate(scene, materials, bike.chassis, still),
     dispose() {
       [studio, shadow, ...Object.values(materials), ...geometries].forEach(resource => resource.dispose());
     },

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Kit, around, bolt, box, decal, lathe, loft, onPlane, plate, rod, rounded, tube, type V3 } from './parts';
-import { ribbon, type Cage } from './subd';
+import { Kit, around, bolt, box, decal, lathe, loft, onPlane, plate, rod, rounded, tube, type V3 } from '../moto3d/parts';
+import { ribbon, type Cage } from '../moto3d/subd';
 
 /** Point on the handlebar axis at a distance from the centre line. */
 const bar = (z: number): V3 => [144 - (z - 251) * 0.5126, 1027 - (z - 251) * 0.1597, z];
@@ -131,6 +131,9 @@ const SEGMENTS: Record<string, number[][]> = {
 };
 const DIGITS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
 
+/** Outlines of a digit whose lower left corner is at x/y, `k` times the size of the cell. */
+export const digitBars = (n: number, x: number, y: number, k: number) => [...DIGITS[n]].flatMap(c => SEGMENTS[c]).map(([sx, sy, w, h]): [number, number][] => [[x + sx * k, y + sy * k], [x + (sx + w) * k, y + sy * k], [x + (sx + w) * k, y + (sy + h) * k], [x + sx * k, y + (sy + h) * k]]);
+
 /** Instrument face: blue display in a silver frame, with the indicator arrows. */
 export function dash(kit: Kit) {
   kit.panel(DASH, ['plastic', 'meter', 'void'], { mirror: 'weld' });
@@ -139,7 +142,7 @@ export function dash(kit: Kit) {
   const outer: [number, number][] = [[-124, 0], [-66, 31], [66, 31], [124, 0], [97, -31], [-97, -31]], inner: [number, number][] = [[-117.5, 0.4], [-64.8, 28.2], [64.8, 28.2], [117.5, 0.4], [94.6, -29.6], [-94.6, -29.6]];
   kit.add('silver', lay(plate(outer, 0, 5, { holes: [inner], bevel: 0.6 }), 1));
   kit.add('lcd', lay(plate(rounded([[-51, 26], [51, 26], [53, 6], [44, -28], [-44, -28], [-53, 6]], 5), 0, 1.4), 1));
-  const digit = (n: number, x: number, y: number, k: number) => [...DIGITS[n]].flatMap(c => SEGMENTS[c]).map(([sx, sy, w, h]) => lay(plate([[x + sx * k, y + sy * k], [x + (sx + w) * k, y + sy * k], [x + (sx + w) * k, y + (sy + h) * k], [x + sx * k, y + (sy + h) * k]], 0, 0.4), 2.5));
+  const digit = (n: number, x: number, y: number, k: number) => digitBars(n, x, y, k).map(o => lay(plate(o, 0, 0.4), 2.5));
   kit.add('ink', ...digit(0, 4, -4, 1.45), ...[1, 0, 0, 0].flatMap((n, i) => digit(n, -48 + i * 7 + (i > 1 ? 3 : 0), 17, 0.42)), ...[1, 0, 0, 0].flatMap((n, i) => digit(n, 8 + i * 6.5, -23, 0.4)), ...[5, 5, 0].flatMap((n, i) => digit(n, -32 + i * 6.5, -23, 0.4)));
   kit.add('ink', ...around(8, i => lay(plate([[-44 + i * 11.2, -9], [-34 + i * 11.2, -9], [-34 + i * 11.2, -13 - Math.abs(i - 3.5) * 0.2], [-44 + i * 11.2, -13 - Math.abs(i - 3.5) * 0.2]], 0, 0.4), 2.5)));
   // Green arrows and the maker's strip under the display

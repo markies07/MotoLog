@@ -1,10 +1,12 @@
-import { Kit, around, bolt, lathe, plate, rod, rounded, tube, type V3 } from './parts';
-import { ribbon } from './subd';
+import type * as THREE from 'three';
+import { Kit, around, bolt, lathe, plate, rod, rounded, tube, type V3 } from '../moto3d/parts';
+import { ribbon } from '../moto3d/subd';
 
 /** Everything that differs between the 14" front and the 13" rear wheel, in millimetres. */
-interface Wheel {
-  /** Axle position along the bike. */
+export interface Wheel {
+  /** Axle position along the bike, and its height if it is not the usual one. */
   x: number;
+  y?: number;
   /** Half tyre section as [distance from the centre line, radius], bead to crown. */
   tyre: [number, number][];
   /** Half rim section, flange to the middle of the well. */
@@ -16,6 +18,8 @@ interface Wheel {
   hub: number;
   /** Side of the brake disc and its distance from the centre line. */
   disc: number;
+  /** Radius of the brake disc. */
+  size?: number;
 }
 
 /** Axle height with the bike standing on its wheels. */
@@ -41,42 +45,55 @@ const polar = (r: number, deg: number): [number, number] => [r * Math.cos((deg *
 /** Full section from a half one: bottom to top, outside facing out. */
 const section = (half: [number, number][]) => [...half.map(([z, r]): [number, number] => [r, -z]), ...half.slice(0, -1).reverse().map(([z, r]): [number, number] => [r, z])];
 
-function tyre(kit: Kit, { x, tyre: half }: Wheel) {
-  kit.add('rubber', lathe(section(half), [x, AXLE_Y, 0], [0, 0, 1], 72, 60));
-  // Tread: every pitch has a long and a medium curved groove with short sipes at the shoulder, handed left and right
+/** Cuts one groove: where it starts in degrees, from and to which point of the tyre section, how far it sweeps round, side and width. */
+export type Groove = (deg: number, from: number, to: number, sweep: number, side: number, width: number) => THREE.BufferGeometry;
+
+/** Every pitch has a long and a medium curved groove with short sipes at the shoulder, handed left and right. */
+const roadTread = (groove: Groove) => {
+  const pitches = 19, step = 360 / pitches, cuts: THREE.BufferGeometry[] = [];
+  for (const side of [1, -1]) for (let i = 0; i < pitches; i++) {
+    const deg = step * (i + (side > 0 ? 0 : 0.5));
+    cuts.push(groove(deg, 0, 4.5, 20, side, 5), groove(deg + step * 0.36, 0, 1.2, 1.6, side, 3.4), groove(deg + step * 0.7, 0, 1.2, 1.6, side, 3.4), groove(deg + step * 0.52, 1.7, 3.5, 6, side, 4), groove(deg + step * 0.86, 1.9, 2.9, 3, side, 3.6));
+  }
+  return cuts;
+};
+
+export function tyre(kit: Kit, { x, y = AXLE_Y, tyre: half }: Wheel, tread = roadTread) {
+  kit.add('rubber', lathe(section(half), [x, y, 0], [0, 0, 1], 72, 60));
   const lines = half.slice(4), reach = lines.length - 1;
   const spot = (t: number) => {
     const i = Math.min(Math.floor(t), reach - 1), k = t - i;
     return [0, 1].map(c => lines[i][c] + (lines[i + 1][c] - lines[i][c]) * k);
   };
-  const groove = (deg: number, from: number, to: number, sweep: number, side: number, width: number) => {
+  const groove: Groove = (deg, from, to, sweep, side, width) => {
     const points: V3[] = [], normals: V3[] = [];
     for (let i = 0; i <= 8; i++) {
       const u = i / 8, [z, r] = spot(from + (to - from) * u), [z1, r1] = spot(Math.min(from + (to - from) * u + 0.2, reach)), [z0, r0] = spot(Math.max(from + (to - from) * u - 0.2, 0));
       const a = ((deg + sweep * u ** 1.7) * Math.PI) / 180, len = Math.hypot(z1 - z0, r1 - r0) || 1, nr = (z0 - z1) / len, nz = (r1 - r0) / len;
-      points.push([x + Math.cos(a) * r, AXLE_Y + Math.sin(a) * r, z * side]);
+      points.push([x + Math.cos(a) * r, y + Math.sin(a) * r, z * side]);
       normals.push([Math.cos(a) * nr, Math.sin(a) * nr, nz * side]);
     }
     return ribbon(points, normals, width, 0.45);
   };
-  const pitches = 19, step = 360 / pitches;
-  for (const side of [1, -1]) for (let i = 0; i < pitches; i++) {
-    const deg = step * (i + (side > 0 ? 0 : 0.5));
-    kit.add('seam', groove(deg, 0, 4.5, 20, side, 5), groove(deg + step * 0.36, 0, 1.2, 1.6, side, 3.4), groove(deg + step * 0.7, 0, 1.2, 1.6, side, 3.4), groove(deg + step * 0.52, 1.7, 3.5, 6, side, 4), groove(deg + step * 0.86, 1.9, 2.9, 3, side, 3.6));
-  }
+  kit.add('seam', ...tread(groove));
   // Raised line on the side wall
   for (const side of [1, -1]) {
     const [z, r] = half[2], [z1, r1] = half[3];
-    kit.add('rubber', lathe([[r + 2, 0], [r + 4, 1.4], [r + 7, 1.4], [r + 9, 0]], [x, AXLE_Y, side * (z + ((z1 - z) * 5) / (r1 - r) - 0.4)], [0, 0, side], 72, 25));
+    kit.add('rubber', lathe([[r + 2, 0], [r + 4, 1.4], [r + 7, 1.4], [r + 9, 0]], [x, y, side * (z + ((z1 - z) * 5) / (r1 - r) - 0.4)], [0, 0, side], 72, 25));
   }
 }
 
-function rim(kit: Kit, { x, rim: half, spokes, turn, hub }: Wheel) {
-  const at: V3 = [x, AXLE_Y, 0], [H, R] = half[0], bore = hub * 0.55;
-  // Barrel as seen between the spokes, then the rolled lip on both edges
+/** Barrel as seen between the spokes, then the rolled lip on both edges. */
+export function barrel(kit: Kit, { x, y = AXLE_Y, rim: half }: Wheel) {
+  const at: V3 = [x, y, 0], [H, R] = half[0];
   kit.add('wheel', lathe(section(half).reverse(), at, [0, 0, 1], 72, 28));
   for (const side of [1, -1]) kit.add('wheel', lathe([[R - 6, H - 4], [R + 1, H - 5], [R + 2, H], [R, H + 2], [R - 4, H + 1.5], [R - 6, H - 4]], at, [0, 0, side], 72, 30));
 
+}
+
+function rim(kit: Kit, wheel: Wheel) {
+  const { x, spokes, turn, hub } = wheel, at: V3 = [x, AXLE_Y, 0], bore = hub * 0.55;
+  barrel(kit, wheel);
   // Five Y-shaped spokes: a plate with a small window in every fork and a large one between neighbours
   const k = spokes / 160, holes: [number, number][][] = [];
   for (let i = 0; i < 5; i++) {
@@ -101,20 +118,20 @@ function rim(kit: Kit, { x, rim: half, spokes, turn, hub }: Wheel) {
 }
 
 /** Drilled brake disc with its slotted carrier, bolts and the toothed ring of the ABS sensor. */
-function disc(kit: Kit, { x, disc: z }: Wheel) {
-  const holes: [number, number][][] = [], out = Math.sign(z), at: V3 = [x, AXLE_Y, 0];
+export function disc(kit: Kit, { x, y = AXLE_Y, disc: z, size = 110 }: Wheel) {
+  const holes: [number, number][][] = [], out = Math.sign(z), at: V3 = [x, y, 0];
   const drill = (r: number, deg: number, size: number) => {
     const [cx, cy] = polar(r, deg);
     holes.push(Array.from({ length: 8 }, (_, i) => { const [dx, dy] = polar(size, i * 45); return [cx + dx, cy + dy]; }));
   };
-  for (let i = 0; i < 12; i++) { drill(103, i * 30, 3.4); drill(94, i * 30 + 10, 3.4); drill(84.5, i * 30 + 20, 3.4); }
+  for (let i = 0; i < 12; i++) { drill(size - 7, i * 30, 3.4); drill(size - 16, i * 30 + 10, 3.4); drill(size - 25.5, i * 30 + 20, 3.4); }
   for (let i = 0; i < 25; i++) if (i % 5) holes.push(rounded([polar(53, i * 14.4 - 3), polar(68, i * 14.4 + 4), polar(68, i * 14.4 + 9), polar(53, i * 14.4 + 3.6)], 2));
   holes.push(around(30, i => polar(43, i * 12)));
-  kit.add('steel', plate(around(60, i => polar(110, i * 6)), z - 2, z + 2, { holes }).translate(x / 1000, AXLE_Y / 1000, 0));
-  kit.add('chrome', ...around(5, i => { const [dx, dy] = polar(61, i * 72); return bolt([x + dx, AXLE_Y + dy, z + out * 2], [0, 0, out], 6.5, 5); }));
+  kit.add('steel', plate(around(60, i => polar(size, i * 6)), z - 2, z + 2, { holes }).translate(x / 1000, y / 1000, 0));
+  kit.add('chrome', ...around(5, i => { const [dx, dy] = polar(61, i * 72); return bolt([x + dx, y + dy, z + out * 2], [0, 0, out], 6.5, 5); }));
   // Sensor ring
-  kit.add('alloy', lathe([[31, 0], [43, 0], [43, 2.5], [31, 2.5], [31, 0]], [x, AXLE_Y, z + out * 2], [0, 0, out], 40, 20));
-  kit.add('seam', ...around(36, i => { const [ax, ay] = polar(33.5, i * 10), [bx, by] = polar(41, i * 10); return ribbon([[x + ax, AXLE_Y + ay, z + out * 4.6], [x + bx, AXLE_Y + by, z + out * 4.6]], [[0, 0, out], [0, 0, out]], 2.4, 0.3); }));
+  kit.add('alloy', lathe([[31, 0], [43, 0], [43, 2.5], [31, 2.5], [31, 0]], [x, y, z + out * 2], [0, 0, out], 40, 20));
+  kit.add('seam', ...around(36, i => { const [ax, ay] = polar(33.5, i * 10), [bx, by] = polar(41, i * 10); return ribbon([[x + ax, y + ay, z + out * 4.6], [x + bx, y + by, z + out * 4.6]], [[0, 0, out], [0, 0, out]], 2.4, 0.3); }));
   kit.add('wheel', lathe([[0, 0], [44, 0], [44, 8], [30, 14], [0, 14]], at, [0, 0, out], 30, 30).translate(0, 0, (z - out * 16) / 1000));
 }
 

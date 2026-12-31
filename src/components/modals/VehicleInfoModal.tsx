@@ -68,7 +68,7 @@ export default function VehicleInfoModal({ motorcycle, maintenanceTotal, fuelTot
             <input type="number" required className={inputCls} value={year} onChange={e => setYear(e.target.value)} />
           </Field>
         </div>
-        <MotorcycleLookFields bodyType={bodyType} color={color} onBodyTypeChange={setBodyType} onColorChange={setColor} />
+        <MotorcycleLookFields model={model} bodyType={bodyType} color={color} onBodyTypeChange={setBodyType} onColorChange={setColor} />
       </form>
     </Modal>
   );

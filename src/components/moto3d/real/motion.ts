@@ -1,21 +1,16 @@
 import * as THREE from 'three';
+import type { Chassis } from './bikes';
 import type { Materials } from './materials';
 
 // Metres and seconds; +x is the front of the bike, y is up, +z the rider's right.
-const FRONT_AXLE = new THREE.Vector3(0.6575, 0.25, 0);
-const REAR_AXLE = new THREE.Vector3(-0.6575, 0.25, 0);
-const TYRE = 0.255;
-/** Where the steering axis meets the ground, and its direction. */
-const STEERING = { at: new THREE.Vector3(0.7375, 0, 0), axis: new THREE.Vector3(-0.4462, 0.8949, 0).normalize() };
-/** The engine hangs from the frame here and swings about the rear axle. */
-const ENGINE_MOUNT = -0.18;
-const SHOCK = { bottom: new THREE.Vector3(-0.684, 0.428, 0), top: new THREE.Vector3(-0.618, 0.636, 0) };
 const UP = new THREE.Vector3(0, 1, 0);
 const AMBER = new THREE.Color(0x8a3c00);
 
 /** Joins the parts of the model so that they move like the real thing. */
-function rig(model: THREE.Object3D) {
+function rig(model: THREE.Object3D, { frontAxle, rearAxle, tyre, steering, engineMount, shock }: Chassis) {
   model.updateMatrixWorld(true);
+  const frontHub = new THREE.Vector3(...frontAxle), rearHub = new THREE.Vector3(...rearAxle), head = new THREE.Vector3(steering.at), axis = new THREE.Vector3(...steering.axis).normalize();
+  const bottom = new THREE.Vector3(...shock.bottom), mount = new THREE.Vector3(...shock.top);
   const group = (parent: THREE.Object3D, at = new THREE.Vector3(), turn = new THREE.Quaternion(), ...parts: string[]) => {
     const pivot = new THREE.Group();
     pivot.position.copy(at);
@@ -29,27 +24,27 @@ function rig(model: THREE.Object3D) {
   const leaning = group(model);
   // The frame rides on the springs, with the handlebar and the upper fork tubes
   const frame = group(leaning, undefined, still, 'body');
-  const bars = group(frame, STEERING.at, still, 'bars');
+  const bars = group(frame, head, still, 'bars');
   // The lower half of the fork stays with the wheel
-  const fork = group(leaning, STEERING.at, still, 'fork');
-  const frontWheel = group(fork, FRONT_AXLE.clone().sub(STEERING.at), still, 'frontWheel');
-  const engine = group(leaning, REAR_AXLE, still, 'engine');
-  const rearWheel = group(leaning, REAR_AXLE, still, 'rearWheel');
-  const along = SHOCK.top.clone().sub(SHOCK.bottom), length = along.length();
-  const shocks = group(leaning, SHOCK.bottom, new THREE.Quaternion().setFromUnitVectors(UP, along.normalize()), 'shocks', 'reservoirs');
+  const fork = group(leaning, head, still, 'fork');
+  const frontWheel = group(fork, frontHub.clone().sub(head), still, 'frontWheel');
+  const engine = group(leaning, rearHub, still, 'engine');
+  const rearWheel = group(leaning, rearHub, still, 'rearWheel');
+  const along = mount.clone().sub(bottom), length = along.length();
+  const shocks = group(leaning, bottom, new THREE.Quaternion().setFromUnitVectors(UP, along.normalize()), 'shocks', 'reservoirs');
 
-  const span = FRONT_AXLE.x - REAR_AXLE.x, top = new THREE.Vector3();
+  const span = frontHub.x - rearHub.x, top = new THREE.Vector3();
   /** `front` and `rear`: how far the springs are pressed in. */
   return ({ front, rear, steer, lean, rolled }: { front: number; rear: number; steer: number; lean: number; rolled: number }) => {
     const pitch = (rear - front) / span, sink = (x: number) => pitch * x - (front + rear) / 2;
     leaning.rotation.x = lean;
     frame.position.y = sink(0);
     frame.rotation.z = pitch;
-    bars.quaternion.setFromAxisAngle(STEERING.axis, steer);
+    bars.quaternion.setFromAxisAngle(axis, steer);
     fork.quaternion.copy(bars.quaternion);
-    frontWheel.rotation.z = rearWheel.rotation.z = -rolled / TYRE;
-    engine.rotation.z = sink(ENGINE_MOUNT) / (ENGINE_MOUNT - REAR_AXLE.x);
-    top.set(SHOCK.top.x - pitch * SHOCK.top.y, SHOCK.top.y + sink(SHOCK.top.x), 0).sub(SHOCK.bottom);
+    frontWheel.rotation.z = rearWheel.rotation.z = -rolled / tyre;
+    engine.rotation.z = sink(engineMount) / (engineMount - rearHub.x);
+    top.set(mount.x - pitch * mount.y, mount.y + sink(mount.x), 0).sub(bottom);
     shocks.scale.y = top.length() / length;
     shocks.quaternion.setFromUnitVectors(UP, top.normalize());
   };
@@ -71,8 +66,8 @@ const ARRIVAL: { speed: number; plan: Stretch[] } = { speed: 3, plan: [[0.35, 0]
 const RIDE: { speed: number; plan: Stretch[] } = { speed: 0, plan: [[1.5, 4], [3.2, 0], [1.5, -4]] };
 
 /** Brings the bike to life. `still` leaves it parked with its lights on, for people who prefer reduced motion. */
-export function animate(model: THREE.Object3D, materials: Materials, still: boolean) {
-  const pose = rig(model), front = spring(), rear = spring();
+export function animate(model: THREE.Object3D, materials: Materials, chassis: Chassis, still: boolean) {
+  const pose = rig(model, chassis), front = spring(), rear = spring();
   const glow = (name: 'drl' | 'guide' | 'headlamp' | 'reflector' | 'signal' | 'tail' | 'tailCore' | 'brake', strength: number) => {
     (materials[name] as THREE.MeshStandardMaterial).emissiveIntensity = strength;
   };

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder, joinGeometries, mirrored, panel, type Cage, type PanelOptions, type V3 } from './subd';
-import type { Mat } from '../../src/components/moto3d/pcx160/materials';
+import type { Mat } from '../../src/components/moto3d/real/materials';
 
 // Small modelling toolkit for everything that is not bodywork. All sizes are in millimetres.
 
@@ -24,6 +24,12 @@ export class Kit {
     const { skins, seams } = panel(cage, options);
     skins.forEach((g, i) => this.add(typeof mats === 'string' ? mats : mats[i], g));
     if (seams) this.add(seam, seams);
+    return this;
+  }
+
+  /** Takes over everything from another kit: moved by some millimetres, with some materials swapped for others. */
+  borrow(from: Kit, [x, y, z]: V3 = [0, 0, 0], swap: Partial<Record<Mat, Mat>> = {}) {
+    for (const [mat, list] of from.lists) this.add(swap[mat] ?? mat, ...list.map(g => g.translate(x / 1000, y / 1000, z / 1000)));
     return this;
   }
 
