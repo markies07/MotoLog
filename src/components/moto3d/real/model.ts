@@ -62,7 +62,8 @@ export async function loadBike(renderer: THREE.WebGLRenderer, bike: RealBike, { 
     own.dispose();
     geometries.push(node.geometry);
   });
-  for (const name of bike.hidden ?? []) scene.getObjectByName(name)!.visible = false;
+  const own = bike.colors.find(c => c.hex === color.toLowerCase());
+  for (const name of own?.hidden ?? bike.hidden ?? []) scene.getObjectByName(name)!.visible = false;
 
   return {
     object: scene,

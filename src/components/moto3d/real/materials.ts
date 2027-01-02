@@ -6,7 +6,7 @@ export type Mat =
   | 'seat' | 'seatRib' | 'seam' | 'gap' | 'badge'
   | 'screen' | 'screenBand' | 'lens' | 'bezel' | 'reflector' | 'headlamp' | 'drl' | 'signal'
   | 'guide' | 'tailCore' | 'tail' | 'brake' | 'redLens' | 'smoke' | 'amber' | 'mirror' | 'meter' | 'white' | 'blue' | 'gold'
-  | 'trim' | 'accent' | 'fork' | 'bracket' | 'stitch' | 'clear' | 'tft';
+  | 'trim' | 'accent' | 'fork' | 'bracket' | 'stitch' | 'clear' | 'tft' | 'decal' | 'chin';
 
 export type Materials = Record<Mat, THREE.Material>;
 
@@ -85,6 +85,10 @@ function standard(color: string): Materials {
     mirror: std(0xd5dde4, 0.03, 1, { side: THREE.DoubleSide }),
     meter: std(0x0a0d12, 0.15, 0),
     white: std(0xeef0f2, 0.5, 0, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }),
+    // Large lettering that changes with the colour of the bike
+    decal: std(0x8f9396, 0.45, 0.2, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }),
+    // Black frame under the headlights that is painted on some versions
+    chin: std(0x1d1e21, 0.4, 0.15, { side: THREE.DoubleSide }),
     blue: std(0x1f6fd1, 0.4, 0),
     gold: std(0xb98b4a, 0.35, 0.8),
     // Coarse dark plastic, a little lighter than the rest

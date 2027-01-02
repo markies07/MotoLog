@@ -23,9 +23,9 @@ const cache = path.join(root, 'node_modules/.cache/moto3d', bike);
 const target = path.join(root, `public/models/${bike}.glb`);
 
 /** Lines and lettering that lie on a surface: they throw no shadow. */
-const FLAT = new Set(['seam', 'gap', 'ink', 'badge', 'white', 'blue', 'amber', 'arrow', 'tailCore', 'headlamp', 'lens', 'stitch', 'clear']);
+const FLAT = new Set(['seam', 'gap', 'ink', 'badge', 'white', 'blue', 'amber', 'arrow', 'tailCore', 'headlamp', 'lens', 'stitch', 'clear', 'decal']);
 /** Drawn from both sides, so the inside needs its own shading. */
-const BOTH_SIDES = new Set(['paint', 'plastic', 'seat', 'seatRib', 'silver', 'alloy', 'guard', 'screen', 'screenBand', 'bezel', 'steel', 'cast', 'wheel', 'trim', 'accent', 'clear']);
+const BOTH_SIDES = new Set(['paint', 'plastic', 'seat', 'seatRib', 'silver', 'alloy', 'guard', 'screen', 'screenBand', 'bezel', 'steel', 'cast', 'wheel', 'trim', 'accent', 'clear', 'chin']);
 /** Shiny enough for coarse normals to show. */
 const GLOSSY = new Set(['paint', 'screen', 'screenBand', 'lens', 'mirror', 'chrome', 'guide', 'drl', 'signal', 'tail', 'brake', 'redLens', 'reflector', 'clear']);
 /** How the materials look in an ordinary GLB viewer; the app replaces them: [red, green, blue, metalness, roughness]. */
@@ -127,8 +127,10 @@ function run(shared, jobs) {
 }
 const share = array => { const s = new array.constructor(new SharedArrayBuffer(array.byteLength)); s.set(array); return s; };
 
+/** Groups that not every colour or version has, so they must not darken what is behind them. */
+const OPTIONAL = new Set(['reservoirs', 'special', 'wedge', 'chevron']);
 const solid = groups => Float32Array.from(meshes.filter(m => groups(m.group) && !FLAT.has(m.mat)).flatMap(m => m.t.flatMap(v => [m.p[v * 3], m.p[v * 3 + 1], m.p[v * 3 + 2]])));
-const trees = [solid(g => !AXLE[g] && g !== 'reservoirs'), solid(g => g === 'frontWheel'), solid(g => g === 'rearWheel')].map(tri => Object.fromEntries(Object.entries(buildTree(tri)).map(([k, a]) => [k, share(a)])));
+const trees = [solid(g => !AXLE[g] && !OPTIONAL.has(g)), solid(g => g === 'frontWheel'), solid(g => g === 'rearWheel')].map(tri => Object.fromEntries(Object.entries(buildTree(tri)).map(([k, a]) => [k, share(a)])));
 
 // The floor first: its shade also darkens whatever looks down on it
 const floor = { x: -1500, z: -800, step: 25, columns: 121, rows: 65 };

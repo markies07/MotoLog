@@ -10,7 +10,7 @@ const CAPITALS: Record<string, [Outline[], number]> = {
   M: [[[[0, 0], [0, 10], [5, 3], [10, 10], [10, 0]]], 12],
   H: [[[[0, 0], [0, 10]], [[9, 0], [9, 10]], [[0, 5], [9, 5]]], 11],
 };
-const maker = (length: number, height: number): Outline[] => {
+export const maker = (length: number, height: number): Outline[] => {
   const total = [...'YAMAHA'].reduce((sum, c) => sum + CAPITALS[c][1] + 1.6, -1.6);
   let x = 0;
   return [...'YAMAHA'].flatMap(c => { const at = x; x += CAPITALS[c][1] + 1.6; return CAPITALS[c][0].flatMap(line => stroke(line.map(([px, py]): [number, number] => [((at + px) / total) * length, (py / 10) * height]), height * 0.24)); });
